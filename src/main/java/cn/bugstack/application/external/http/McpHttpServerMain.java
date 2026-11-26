@@ -1,5 +1,6 @@
 package cn.bugstack.application.external.http;
 
+import cn.bugstack.application.external.security.AuthenticationException;
 import cn.bugstack.application.external.security.CompositeHttpAuthenticator;
 import cn.bugstack.application.external.security.HmacJwtAuthenticator;
 import cn.bugstack.application.external.security.OidcJwksAuthenticator;
@@ -83,9 +84,9 @@ public final class McpHttpServerMain {
         HttpAuthenticator bearer = bearerAuthenticators.isEmpty() ? null
                 : bearerAuthenticators.size() == 1 ? bearerAuthenticators.get(0)
                 : new CompositeBearerAuthenticator(bearerAuthenticators);
-        if (apiKeys == null && bearer == null) {
-            throw new IllegalStateException("configure API Key, HS256 JWT and/or OIDC/JWKS authentication");
-        }
+        HttpAuthenticator authenticator = apiKeys == null && bearer == null
+                ? request -> { throw new AuthenticationException("no credential provider configured"); }
+                : new CompositeHttpAuthenticator(apiKeys, bearer);
         Duration jobRetention = Duration.ofDays(integer(env, "OMNI_OFFICE_GENERATION_JOB_RETENTION_DAYS", 30));
         Duration webhookRetention = Duration.ofDays(integer(env, "OMNI_OFFICE_WEBHOOK_RETENTION_DAYS", 30));
         Duration artifactRetention = Duration.ofHours(integer(env, "OMNI_OFFICE_ARTIFACT_RETENTION_HOURS", 720));
@@ -104,7 +105,7 @@ public final class McpHttpServerMain {
         GenerationQuotaPolicy quotaPolicy = quotaPolicy(env);
         StructuredAiClient aiClient = internalAiClient(env, dataRoot);
         try {
-            server = new McpHttpServer(config, new CompositeHttpAuthenticator(apiKeys, bearer),
+            server = new McpHttpServer(config, authenticator,
                     new JsonLinesAuditLog(dataRoot.resolve("audit/events.jsonl")),
                     jobRepositories, artifactStores, quotaPolicy,
                     jobRetention, webhookRetention, aiClient);

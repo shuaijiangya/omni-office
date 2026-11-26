@@ -15,6 +15,77 @@
         "responses": {"200": {"description": "OAuth 2.0 protected resource metadata"}, "404": {"$ref": "#/components/responses/Problem"}}
       }
     },
+    "/v1/word-style-templates": {
+      "get": {
+        "security": [{}, {"bearerAuth":[]}, {"apiKeyAuth":[]}], "operationId": "listWordFormatTemplates",
+        "description": "Lists all built-in format presets and saved templates in the public library. Authenticated requests list the corresponding tenant library.",
+        "responses": {"200": {"description": "templates array with id, name, builtin and imported"}}
+      },
+      "post": {
+        "security": [{}, {"bearerAuth":[]}, {"apiKeyAuth":[]}], "operationId": "createWordFormatTemplate",
+        "description": "Save a named format in the shared browser library, or the tenant library when authenticated.",
+        "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/WordFormatTemplate"}}}},
+        "responses": {"201": {"description": "Saved template with its new id"}, "400": {"$ref": "#/components/responses/Problem"}}
+      }
+    },
+    "/v1/word-style-templates/import": {
+      "post": {
+        "security": [{}, {"bearerAuth":[]}, {"apiKeyAuth":[]}], "operationId": "importWordFormatTemplate",
+        "description": "Parse a DOC or DOCX up to 25 MiB and save a persistent template in the shared browser library, or the tenant library when authenticated.",
+        "parameters": [{"name":"name","in":"query","required":true,"schema":{"type":"string","minLength":1}}],
+        "requestBody": {"required":true, "content":{
+          "application/vnd.openxmlformats-officedocument.wordprocessingml.document":{"schema":{"type":"string","format":"binary"}},
+          "application/msword":{"schema":{"type":"string","format":"binary"}}
+        }},
+        "responses": {
+          "201":{"description":"Saved template with id, name, rules, regions and wordImport (layout, style definitions, native base ID and review issues)"},
+          "400":{"$ref":"#/components/responses/Problem"}, "413":{"$ref":"#/components/responses/Problem"},
+          "415":{"$ref":"#/components/responses/Problem"}, "422":{"$ref":"#/components/responses/Problem"},
+          "503":{"$ref":"#/components/responses/Problem"}
+        }
+      }
+    },
+    "/v1/word-style-templates/{id}": {
+      "get": {"security": [{}, {"bearerAuth":[]}, {"apiKeyAuth":[]}], "operationId": "getWordFormatTemplate", "parameters": [{"name":"id","in":"path","required":true,"schema":{"type":"string"}}], "responses": {"200": {"description": "Template fields and regional rules"}, "404": {"$ref": "#/components/responses/Problem"}}},
+      "put": {
+        "security": [{}, {"bearerAuth":[]}, {"apiKeyAuth":[]}], "operationId": "updateWordFormatTemplate",
+        "parameters": [{"name":"id","in":"path","required":true,"schema":{"type":"string"}}],
+        "requestBody": {"required":true, "content":{"application/json":{"schema":{"$ref":"#/components/schemas/WordFormatTemplate"}}}},
+        "responses": {"200":{"description":"Updated custom template"}, "400":{"$ref":"#/components/responses/Problem"}, "404":{"$ref":"#/components/responses/Problem"}}
+      },
+      "delete": {
+        "security": [{}, {"bearerAuth":[]}, {"apiKeyAuth":[]}], "operationId": "deleteWordFormatTemplate",
+        "parameters": [{"name":"id","in":"path","required":true,"schema":{"type":"string"}}],
+        "responses": {"204":{"description":"Removed custom template from the library"}, "400":{"$ref":"#/components/responses/Problem"}, "404":{"$ref":"#/components/responses/Problem"}}
+      }
+    },
+    "/v1/word-style-templates/{id}/export": {
+      "post": {
+        "security": [{}, {"bearerAuth":[]}, {"apiKeyAuth":[]}], "operationId": "exportWordStyleSampleReport",
+        "description": "Download a sample report with randomized figures. An empty request uses the saved template. A complete rules and regions draft applies only to this download.",
+        "parameters": [{"name":"id","in":"path","required":true,"schema":{"type":"string"}}],
+        "requestBody": {"required":false,"content":{"application/json":{"schema":{"type":"object","additionalProperties":false,"properties":{"rules":{"type":"object"},"regions":{"type":"array","items":{"type":"object"}}}}}}},
+        "responses": {"200":{"description":"Word report","content":{"application/vnd.openxmlformats-officedocument.wordprocessingml.document":{"schema":{"type":"string","format":"binary"}}}}, "400":{"$ref":"#/components/responses/Problem"}, "404":{"$ref":"#/components/responses/Problem"}, "413":{"$ref":"#/components/responses/Problem"}, "415":{"$ref":"#/components/responses/Problem"}, "503":{"$ref":"#/components/responses/Problem"}}
+      }
+    },
+    "/v1/document-specs/word-styles": {
+      "get": {
+        "operationId": "listWordStyles",
+        "security": [],
+        "description": "Returns the document-format rules, enabled flags and severities by deliverable category, plus selectable native Word styles.",
+        "responses": {"200": {"description": "Selectable Word styles", "content": {"application/json": {"schema": {
+          "type": "object", "required": ["version", "roles", "profiles", "formFormat"], "properties": {
+            "version": {"type": "string"}, "roles": {"type": "array", "items": {"type": "string"}},
+            "formFormat": {"type": "object", "description": "Versioned format settings of the six deliverable categories"},
+            "profiles": {"type": "object", "additionalProperties": {"type": "object", "properties": {
+              "paragraphStyles": {"type": "array", "items": {"type": "string"}},
+              "characterStyles": {"type": "array", "items": {"type": "string"}},
+              "tableStyles": {"type": "array", "items": {"type": "string"}}
+            }}}
+          }
+        }}}}}
+      }
+    },
     "/v1/document-specs/validate": {
       "post": {
         "operationId": "validateDocumentSpec",
@@ -28,14 +99,36 @@
     "/v1/source-documents": {
       "post": {
         "operationId": "uploadSourceDocx",
-        "description": "Requires source-docx:upload. Available when a structured AI client is configured. Stores a validated DOCX as a principal-owned artifact; use the optional MCP/Function tools omni_source_docx_analyze, omni_source_docx_plan and omni_source_docx_apply to complete it.",
-        "requestBody": {"required": true, "content": {"application/vnd.openxmlformats-officedocument.wordprocessingml.document": {"schema": {"type": "string", "format": "binary"}}}},
+        "description": "Requires source-docx:upload. Accepts DOC and DOCX. Stores the validated file as a principal-owned artifact for deterministic style import or optionally configured AI completion.",
+        "requestBody": {"required": true, "content": {"application/msword": {"schema": {"type": "string", "format": "binary"}}, "application/vnd.openxmlformats-officedocument.wordprocessingml.document": {"schema": {"type": "string", "format": "binary"}}}},
         "responses": {
           "201": {"description": "Owned source DOCX artifact", "content": {"application/json": {"schema": {"type": "object", "properties": {"sourceArtifactId": {"type": "string", "format": "uuid"}, "resourceUri": {"type": "string"}, "sha256": {"type": "string"}, "size": {"type": "integer"}}, "required": ["sourceArtifactId", "resourceUri", "sha256", "size"]}}}},
           "413": {"$ref": "#/components/responses/Problem"},
           "415": {"$ref": "#/components/responses/Problem"},
           "422": {"$ref": "#/components/responses/Problem"},
           "503": {"$ref": "#/components/responses/Problem"}
+        }
+      }
+    },
+    "/v1/source-documents/{sourceArtifactId}/style-template": {
+      "post": {
+        "operationId": "importReportWordStyles",
+        "description": "Creates a blank Word style artifact from an owned upload. Use the returned layout on a new DocumentSpec. Requires source-docx:upload.",
+        "parameters": [{"name": "sourceArtifactId", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}},
+          {"name": "category", "in": "query", "schema": {"type": "string", "enum": ["SRS", "SDD", "STD", "STR", "SUM", "SDSR"], "default": "SRS"}}],
+        "responses": {
+          "201": {"description": "Reusable style template, role definitions, page formats and format review", "content": {"application/json": {"schema": {
+            "type": "object", "required": ["schemaVersion", "artifact", "layout", "templateStyles", "availableStyles", "sectionLayouts", "reviewIssues", "standardDifferences"],
+            "properties": {
+              "schemaVersion": {"type": "string"}, "artifact": {"type": "object"}, "layout": {"type": "object"},
+              "templateStyles": {"type": "object"}, "availableStyles": {"type": "object"},
+              "sectionLayouts": {"type": "array", "items": {"type": "object"}},
+              "reviewIssues": {"type": "array", "items": {"type": "object"}},
+              "standardDifferences": {"type": "array", "items": {"type": "object"}}
+            }
+          }}}},
+          "401": {"$ref": "#/components/responses/Problem"}, "403": {"$ref": "#/components/responses/Problem"},
+          "422": {"$ref": "#/components/responses/Problem"}, "503": {"$ref": "#/components/responses/Problem"}
         }
       }
     },
@@ -255,6 +348,14 @@
       "ValidationProblem": {"description": "Validation failed", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationProblem"}}}}
     },
     "schemas": {
+      "WordFormatTemplate": {
+        "type": "object", "required": ["name","rules"],
+        "properties": {
+          "sourceTemplateId": {"type":"string","description":"On creation, copy the native Word base and import metadata from this tenant's template."},
+          "name": {"type":"string","minLength":1}, "rules":{"type":"object","description":"Role to field definitions containing value, enabled and severity"},
+          "regions":{"type":"array","items":{"type":"object","required":["area","scope","fields"],"properties":{"area":{"type":"string"},"scope":{"enum":["整个区域","具名局部规则"]},"name":{"type":"string","description":"Exact paragraph text in the selected area"},"fields":{"type":"object"}}}}
+        }
+      },
       "GenerationRequest": {
         "oneOf": [
           {"$ref": "#/components/schemas/DocumentSpecGenerationRequest"},

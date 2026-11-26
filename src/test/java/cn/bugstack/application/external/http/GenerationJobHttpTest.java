@@ -56,6 +56,16 @@ class GenerationJobHttpTest {
             assertEquals(200, openApi.statusCode());
             assertEquals("3.0.3", mapper.readTree(openApi.body()).path("openapi").asText());
 
+            HttpResponse<byte[]> styles = get(endpoint.resolve("/v1/document-specs/word-styles"), null);
+            assertEquals(200, styles.statusCode());
+            JsonNode catalog = mapper.readTree(styles.body());
+            JsonNode heading = catalog.at("/formFormat/categories/SRS/rules/heading1");
+            assertEquals("严重", heading.at("/size/severity").asText());
+            assertFalse(heading.at("/indent/enabled").asBoolean());
+            assertTrue(catalog.at("/formFormat/categories/SDD/rules/heading1/indent/enabled").asBoolean());
+            assertTrue(catalog.at("/profiles/ASSESSMENT_WORD/paragraphStyles").toString().contains("Body Text"));
+            assertTrue(catalog.at("/profiles/WORD_NATIVE/tableStyles").toString().contains("Light Shading Accent 1"));
+
             JsonNode spec = documentRequest().path("documentSpec");
             HttpResponse<byte[]> valid = post(endpoint.resolve("/v1/document-specs/validate"),
                     "tenant-a-key", null, spec);
@@ -343,6 +353,48 @@ class GenerationJobHttpTest {
             assertEquals("AI_FREEFORM", completed.path("mode").asText());
             assertEquals(1, completed.path("maxAttempts").asInt());
             assertEquals("text/html", completed.path("artifacts").path(0).path("mediaType").asText());
+        }
+    }
+
+    @Test
+    void importsUploadedBinaryWordTemplateAndUsesItInAnOwnedJob(@org.junit.jupiter.api.io.TempDir java.nio.file.Path root) throws Exception {
+        Map<String, RequestIdentity> keys = Map.of("alice-key", identity("tenant", "alice"), "bob-key-1", identity("tenant", "bob"));
+        McpHttpServerConfig config = new McpHttpServerConfig(new InetSocketAddress("127.0.0.1", 0),
+                root, Collections.emptySet(), 2 * 1024 * 1024, 100, 4, Duration.ofSeconds(30), Duration.ofMinutes(5));
+        cn.bugstack.office.docx.render.AsposeWordsLicenseLoader.applyConfiguredLicense();
+        com.aspose.words.Document legacy = new com.aspose.words.Document();
+        com.aspose.words.DocumentBuilder builder = new com.aspose.words.DocumentBuilder(legacy);
+        builder.getParagraphFormat().setStyleName("Heading 1");
+        builder.getFont().setSize(23);
+        builder.writeln("历史报告的章节");
+        java.io.ByteArrayOutputStream bytes = new java.io.ByteArrayOutputStream();
+        legacy.save(bytes, com.aspose.words.SaveFormat.DOC);
+        try (McpHttpServer server = new McpHttpServer(config, new StaticApiKeyAuthenticator(keys), AuditLog.noop())) {
+            server.start();
+            URI base = URI.create("http://127.0.0.1:" + server.getAddress().getPort());
+            HttpRequest upload = HttpRequest.newBuilder(base.resolve("/v1/source-documents"))
+                    .header("X-API-Key", "alice-key").header("Content-Type", "application/msword")
+                    .POST(HttpRequest.BodyPublishers.ofByteArray(bytes.toByteArray())).build();
+            HttpResponse<byte[]> uploaded = client.send(upload, HttpResponse.BodyHandlers.ofByteArray());
+            assertEquals(201, uploaded.statusCode(), new String(uploaded.body()));
+            URI importUrl = base.resolve("/v1/source-documents/" + mapper.readTree(uploaded.body()).path("sourceArtifactId").asText() + "/style-template");
+            assertEquals(422, post(importUrl, "bob-key-1", null, mapper.createObjectNode()).statusCode());
+            HttpResponse<byte[]> imported = post(importUrl, "alice-key", null, mapper.createObjectNode());
+            assertEquals(201, imported.statusCode(), new String(imported.body()));
+            JsonNode template = mapper.readTree(imported.body());
+            assertEquals(23.0, template.at("/templateStyles/heading1/font/sizePt").asDouble());
+            ObjectNode request = documentRequest().put("outputFormat", "DOCX");
+            ((ObjectNode) request.path("documentSpec")).set("layout", template.path("layout"));
+            assertEquals(422, post(base.resolve("/v1/document-specs/validate"), "bob-key-1", null, request.path("documentSpec")).statusCode());
+            HttpResponse<byte[]> job = post(base.resolve("/v1/generation-jobs"), "alice-key", "imported-doc", request);
+            assertEquals(202, job.statusCode(), new String(job.body()));
+            JsonNode done = awaitTerminal(base.resolve("/v1/generation-jobs/" + mapper.readTree(job.body()).path("jobId").asText()), "alice-key");
+            assertEquals("SUCCEEDED", done.path("status").asText(), done.toString());
+            HttpResponse<byte[]> downloaded = get(base.resolve("/artifacts/" + done.at("/artifacts/0/artifactId").asText()), "alice-key");
+            assertEquals(200, downloaded.statusCode());
+            com.aspose.words.Document report = new com.aspose.words.Document(new java.io.ByteArrayInputStream(downloaded.body()));
+            assertFalse(report.getText().contains("历史报告的章节"));
+            assertEquals(23.0, report.getStyles().get(template.at("/layout/wordStyles/heading1").asText()).getFont().getSize());
         }
     }
 

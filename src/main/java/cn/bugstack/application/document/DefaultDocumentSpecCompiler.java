@@ -37,6 +37,9 @@ import cn.bugstack.protocol.document.block.TableMergeSpec;
 import cn.bugstack.protocol.document.block.TextRangeSpec;
 import cn.bugstack.protocol.document.block.TextRangeStyleSpec;
 
+import cn.bugstack.protocol.document.DocumentLayoutSpec;
+import cn.bugstack.protocol.document.DocumentStyleProfile;
+
 import java.util.ArrayList;
 import java.util.List;
 
@@ -65,25 +68,25 @@ public final class DefaultDocumentSpecCompiler implements DocumentSpecCompiler {
         ReportDocument document = new ReportDocument();
         document.setTitle(spec.getMetadata().getTitle());
         for (SectionSpec section : spec.getSections()) {
-            document.getSections().add(compileSection(section));
+            document.getSections().add(compileSection(section, spec.getLayout()));
         }
         return document;
     }
 
-    private ReportSection compileSection(SectionSpec source) {
+    private ReportSection compileSection(SectionSpec source, DocumentLayoutSpec layout) {
         ReportSection target = new ReportSection(source.getTitle());
         for (BlockSpec block : source.getBlocks()) {
             if (block instanceof AbstractListBlockSpec) {
                 compileList((AbstractListBlockSpec) block, target,
                         block instanceof BulletListBlockSpec ? ReportListType.BULLET : ReportListType.NUMBERED);
             } else {
-                target.addElement(compileBlock(block));
+                target.addElement(compileBlock(block, layout));
             }
         }
         return target;
     }
 
-    private ReportElement compileBlock(BlockSpec block) {
+    private ReportElement compileBlock(BlockSpec block, DocumentLayoutSpec layout) {
         if (block instanceof ParagraphBlockSpec) {
             ParagraphBlockSpec source = (ParagraphBlockSpec) block;
             ReportParagraph target = new ReportParagraph(source.getText());
@@ -92,12 +95,13 @@ public final class DefaultDocumentSpecCompiler implements DocumentSpecCompiler {
             for (TextRangeSpec range : source.getTextRanges()) {
                 ReportTextRange targetRange = new ReportTextRange(range.getText());
                 targetRange.setStyle(compileTextRangeStyle(range.getStyle()));
+                targetRange.setFootnote(range.getFootnote());
                 target.getTextRanges().add(targetRange);
             }
             return target;
         }
         if (block instanceof TableBlockSpec) {
-            return compileTable((TableBlockSpec) block);
+            return compileTable((TableBlockSpec) block, layout);
         }
         if (block instanceof ChartBlockSpec) {
             return compileChart((ChartBlockSpec) block);
@@ -109,7 +113,7 @@ public final class DefaultDocumentSpecCompiler implements DocumentSpecCompiler {
             SubsectionBlockSpec source = (SubsectionBlockSpec) block;
             SectionSpec section = new SectionSpec(source.getTitle());
             section.setBlocks(source.getBlocks());
-            return compileSection(section);
+            return compileSection(section, layout);
         }
         if (block instanceof PageBreakBlockSpec) {
             return new ReportPageBreak();
@@ -162,7 +166,7 @@ public final class DefaultDocumentSpecCompiler implements DocumentSpecCompiler {
         }
     }
 
-    private ReportTable compileTable(TableBlockSpec source) {
+    private ReportTable compileTable(TableBlockSpec source, DocumentLayoutSpec layout) {
         ReportTable target = new ReportTable();
         target.setHeaders(new ArrayList<>(source.getHeaders()));
         List<List<String>> rows = new ArrayList<>();
@@ -170,7 +174,7 @@ public final class DefaultDocumentSpecCompiler implements DocumentSpecCompiler {
             rows.add(new ArrayList<>(row));
         }
         target.setRows(rows);
-        target.setStyleName(source.getStyleName());
+        target.setStyleName(hasText(source.getStyleName()) ? source.getStyleName() : layout.getWordStyles().get("table"));
         target.setFontColor(source.getFontColor());
         target.setHeaderTextStyle(compileTextRangeStyle(source.getHeaderTextStyle()));
         target.setBodyTextStyle(compileTextRangeStyle(source.getBodyTextStyle()));
@@ -189,7 +193,10 @@ public final class DefaultDocumentSpecCompiler implements DocumentSpecCompiler {
         if (hasText(source.getCaption())) {
             ReportCaption caption = new ReportCaption(CaptionTargetType.TABLE, source.getCaption());
             caption.setAutoNumbered(source.isCaptionAutoNumbered());
-            caption.setPosition(CaptionPosition.valueOf(source.getCaptionPosition()));
+            String defaultPosition = layout.getTableCaptionPosition();
+            if (defaultPosition == null)
+                defaultPosition = layout.getStyleProfile() == DocumentStyleProfile.ASSESSMENT_WORD ? "ABOVE" : "BELOW";
+            caption.setPosition(CaptionPosition.valueOf(source.captionPositionOr(defaultPosition)));
             target.setCaption(caption);
         }
         return target;
@@ -212,6 +219,7 @@ public final class DefaultDocumentSpecCompiler implements DocumentSpecCompiler {
     private ReportTextRangeStyle compileTextRangeStyle(TextRangeStyleSpec source) {
         if (source == null) return null;
         ReportTextRangeStyle target = new ReportTextRangeStyle();
+        target.setStyleName(source.getStyleName());
         target.setFontFamily(source.getFontFamily());
         target.setAsciiFontFamily(source.getAsciiFontFamily());
         target.setFarEastFontFamily(source.getFarEastFontFamily());

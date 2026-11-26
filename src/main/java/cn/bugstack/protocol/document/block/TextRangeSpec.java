@@ -6,6 +6,11 @@ package cn.bugstack.protocol.document.block;
 public final class TextRangeSpec {
 
     private String text;
+    private String footnote;
+
+    public String getFootnote() { return footnote; }
+    public void setFootnote(String value) { footnote = value; }
+
     private TextRangeStyleSpec style;
 
     /** 创建空文本范围，供 JSON 反序列化使用。 */

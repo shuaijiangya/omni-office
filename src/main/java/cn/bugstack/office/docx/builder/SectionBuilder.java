@@ -291,6 +291,14 @@ public class SectionBuilder {
         return this;
     }
 
+    /** 添加具有图题或表题样式的完整题注文本。 */
+    public SectionBuilder unnumberedCaption(CaptionType type, String text) {
+        CaptionNode caption = new CaptionNode(type, text);
+        caption.setAutoNumbered(false);
+        section.addBlock(caption);
+        return this;
+    }
+
     /**
      * 在当前章节中追加图题。
      *

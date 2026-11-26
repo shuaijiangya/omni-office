@@ -18,6 +18,78 @@ public class StyleRegistry {
      * 创建空的样式注册表。
      */
     public StyleRegistry() {
+        this(null, java.util.Collections.emptyMap());
+    }
+
+    private final WordStyleTemplate wordTemplate;
+    private final Map<String, String> selectedStyles;
+    private final ImportedWordTemplate importedTemplate;
+    private Boolean captionChapterNumbering;
+
+    public void setCaptionChapterNumbering(Boolean value) { captionChapterNumbering = value; }
+
+    public boolean usesChapterCaptionNumbers() {
+        return captionChapterNumbering == null ? wordTemplate == WordStyleTemplate.ASSESSMENT_WORD : captionChapterNumbering;
+    }
+
+    StyleRegistry(WordStyleTemplate wordTemplate, Map<String, String> selectedStyles) {
+        this(wordTemplate, selectedStyles, (ImportedWordTemplate) null);
+    }
+
+    public StyleRegistry(WordStyleTemplate wordTemplate, Map<String, String> selectedStyles,
+                         ImportedWordTemplate importedTemplate) {
+        this(wordTemplate, selectedStyles, importedTemplate, null);
+    }
+
+    public StyleRegistry(WordStyleTemplate wordTemplate, Map<String, String> selectedStyles,
+                         ImportedWordTemplate importedTemplate, com.fasterxml.jackson.databind.JsonNode format) {
+        this.importedTemplate = importedTemplate;
+        this.wordTemplate = wordTemplate;
+        this.selectedStyles = new LinkedHashMap<>(selectedStyles);
+        if (format != null) {
+            configuredRules = FormFormatStandard.activeRules(format.required("rules"));
+            configuredRegions = format.path("regions");
+        }
+    }
+
+    private com.fasterxml.jackson.databind.JsonNode configuredRules;
+    private com.fasterxml.jackson.databind.JsonNode configuredRegions;
+
+    public StyleRegistry(WordStyleTemplate base, Map<String, String> selected, com.fasterxml.jackson.databind.JsonNode format) {
+        this(base, selected, null, format);
+    }
+
+    private com.fasterxml.jackson.databind.JsonNode builtinRules;
+
+    public com.fasterxml.jackson.databind.JsonNode formRules() {
+        if (configuredRules != null) return configuredRules;
+        if (builtinRules == null && formCategory() != null) builtinRules = FormFormatStandard.rules(formCategory());
+        return builtinRules;
+    }
+
+    public void applyConfiguredStyles(com.aspose.words.Document document) throws Exception {
+        if (configuredRules == null) return;
+        if (importedTemplate == null) FormFormatStandard.apply(document, configuredRules);
+        else FormFormatStandard.applyImported(document, configuredRules, selectedStyles, !configuredRegions.isEmpty());
+    }
+
+    public void applyConfiguredRegions(com.aspose.words.Document document) throws Exception {
+        if (configuredRegions != null) WordRegionFormatting.apply(document, this, configuredRegions);
+    }
+
+    public WordStyleTemplate getWordTemplate() { return wordTemplate; }
+
+    public String formCategory() {
+        return importedTemplate == null && wordTemplate != null ? wordTemplate.category() : null;
+    }
+
+    public java.io.InputStream openWordTemplate() {
+        if (importedTemplate != null) return importedTemplate.open();
+        return configuredRules == null ? wordTemplate.open() : WordStyleTemplate.WORD_NATIVE.open();
+    }
+
+    public String selectedStyle(String role, String defaultName) {
+        return selectedStyles.getOrDefault(role, defaultName);
     }
 
     /**

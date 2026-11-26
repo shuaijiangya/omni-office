@@ -359,10 +359,9 @@ public final class DocxReportCompiler implements ReportDocumentRenderer {
      * @param blueprint 报告蓝图
      */
     private void writeSection(SectionBuilder target, ReportSection section, int level, ReportBlueprint blueprint) {
-        if (level > 9) {
-            throw new IllegalArgumentException("report section depth must not exceed 9");
-        }
-        target.heading(level, section.getTitle());
+        if (level > 10) throw new IllegalArgumentException("report section depth must not exceed 10");
+        if (level == 10) target.paragraph().style("Heading 10").text(section.getTitle()).end();
+        else target.heading(level, section.getTitle());
         for (ReportElement element : section.getElements()) {
             writeElement(target, element, level, blueprint);
         }
@@ -416,6 +415,7 @@ public final class DocxReportCompiler implements ReportDocumentRenderer {
         } else {
             for (ReportTextRange range : paragraph.getTextRanges()) {
                 builder.text(range.getText(), toRunStyle(range.getStyle(), paragraph.getFontColor()));
+                if (hasText(range.getFootnote())) builder.footnote(range.getFootnote());
             }
         }
         builder.end();
@@ -427,6 +427,7 @@ public final class DocxReportCompiler implements ReportDocumentRenderer {
         RunStyle target = new RunStyle();
         if (hasText(inheritedParagraphColor)) target.setColor(inheritedParagraphColor);
         if (source == null) return target;
+        target.setStyleName(source.getStyleName());
         target.setFontFamily(source.getFontFamily());
         target.setAsciiFontFamily(source.getAsciiFontFamily());
         target.setFarEastFontFamily(source.getFarEastFontFamily());
@@ -610,7 +611,9 @@ public final class DocxReportCompiler implements ReportDocumentRenderer {
             return;
         }
         if (!caption.isAutoNumbered()) {
-            target.paragraph().style("Caption").text(caption.getText()).end();
+            target.unnumberedCaption(caption.getTargetType() == CaptionTargetType.TABLE
+                    ? cn.bugstack.office.docx.model.CaptionType.TABLE : cn.bugstack.office.docx.model.CaptionType.FIGURE,
+                    caption.getText());
             return;
         }
         if (caption.getTargetType() == CaptionTargetType.TABLE) {

@@ -6,6 +6,11 @@ package cn.bugstack.export.document;
 public class ReportTextRange {
 
     private String text;
+    private String footnote;
+
+    public String getFootnote() { return footnote; }
+    public void setFootnote(String value) { footnote = value; }
+
     private ReportTextRangeStyle style;
 
     /** 创建空文本范围。 */

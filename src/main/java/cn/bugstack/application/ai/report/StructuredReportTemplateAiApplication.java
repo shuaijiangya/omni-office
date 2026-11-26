@@ -226,6 +226,12 @@ public final class StructuredReportTemplateAiApplication {
         fields.putObject("version").put("type", "string").put("minLength", 1);
         fields.putObject("title").put("type", "string").put("minLength", 1)
                 .put("description", "报告总名称，不是章节名，也不要添加‘模板’二字");
+        fields.putObject("styleProfile").set("enum", mapper.valueToTree(cn.bugstack.protocol.document.DocumentStyleProfile.values()));
+        ObjectNode wordStyles = fields.putObject("wordStyles");
+        wordStyles.put("type", "object").put("additionalProperties", false);
+        ObjectNode roles = wordStyles.putObject("properties");
+        cn.bugstack.protocol.document.DocumentLayoutSpec.WORD_STYLE_ROLES.stream().sorted()
+                .forEach(role -> roles.putObject(role).put("type", "string").put("minLength", 1));
         fields.putObject("tableOfContentsDepth").put("type", "integer").put("minimum", 1).put("maximum", 9);
         ObjectNode sections = fields.putObject("sections");
         sections.put("type", "array").put("minItems", 1).put("maxItems", 100);

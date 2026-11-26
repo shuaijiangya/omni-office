@@ -75,7 +75,7 @@ public final class ExternalDocumentToolApplication {
     public static final String DOCX_MEDIA_TYPE =
             "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
     public static final String DOC_MEDIA_TYPE = "application/msword";
-    private static final int MAX_SOURCE_UPLOAD_BYTES = 25 * 1024 * 1024;
+    public static final int MAX_SOURCE_UPLOAD_BYTES = 25 * 1024 * 1024;
 
     private final ObjectMapper mapper;
     private final DocumentSpecJsonCodec documentCodec;
@@ -84,6 +84,14 @@ public final class ExternalDocumentToolApplication {
     private final DocumentGenerationApplication documents;
     private final DocumentTemplateApplication templates;
     private final ExternalArtifactStore outputStore;
+    private final cn.bugstack.application.template.FileWordFormatTemplates wordFormats;
+
+    public cn.bugstack.application.template.FileWordFormatTemplates wordFormats() { return wordFormats; }
+
+    public void bindWordFormat(JsonNode document) {
+        if (document.path("layout").isObject()) wordFormats.bind((ObjectNode) document.get("layout"));
+    }
+
     private final FileAiDraftReviewService aiReviews;
     private final Map<String, ExternalToolDefinition> definitions;
     private final ExternalDocumentSpecSafetyValidator externalSafety = new ExternalDocumentSpecSafetyValidator();
@@ -129,6 +137,17 @@ public final class ExternalDocumentToolApplication {
                                             DocumentTemplateCatalog templateCatalog,
                                             ExternalArtifactStore configuredOutputStore,
                                             Duration retention, StructuredAiClient aiClient) {
+        this(artifactRoot, mapper, templateCatalog, configuredOutputStore, retention, aiClient, null);
+    }
+
+    public ExternalDocumentToolApplication(Path root, DocumentTemplateCatalog catalog, ExternalArtifactStore store,
+                                           Duration retention, StructuredAiClient aiClient, Path sharedFormats) {
+        this(root, new ObjectMapper(), catalog, store, retention, aiClient, sharedFormats);
+    }
+
+    private ExternalDocumentToolApplication(Path artifactRoot, ObjectMapper mapper,
+                                            DocumentTemplateCatalog templateCatalog, ExternalArtifactStore configuredOutputStore,
+                                            Duration retention, StructuredAiClient aiClient, Path sharedFormats) {
         if (artifactRoot == null || mapper == null) {
             throw new IllegalArgumentException("external document tool root and mapper are required");
         }
@@ -139,6 +158,9 @@ public final class ExternalDocumentToolApplication {
         if (retention == null || retention.isZero() || retention.isNegative()) {
             throw new IllegalArgumentException("artifact retention must be positive");
         }
+        Path formats = root.resolve("word-style-templates");
+        this.wordFormats = new cn.bugstack.application.template.FileWordFormatTemplates(formats,
+                sharedFormats == null ? formats : sharedFormats);
         this.diagramStore = new LocalDiagramArtifactStore(root.resolve("diagrams"), retention,
                 java.time.Clock.systemUTC());
         this.documents = new DocumentGenerationApplication(diagramStore);
@@ -237,18 +259,33 @@ public final class ExternalDocumentToolApplication {
 
     /** 校验 DOC 或 DOCX 的真实格式并原样保存到当前主体的私有工件库。 */
     public ExternalArtifactReference uploadSourceWord(byte[] content, String mediaType, String principalId) {
-        if (content == null || content.length == 0 || content.length > MAX_SOURCE_UPLOAD_BYTES) {
-            throw new IllegalArgumentException("source Word document must contain 1 to 26214400 bytes");
-        }
+        requireWordUploadSize(content);
         String extension = sourceExtension(mediaType);
         requirePrincipalId(principalId);
         Path source = temporarySource(extension);
         try {
             Files.write(source, content);
-            completion().analyze(source);
+            new cn.bugstack.application.completion.SourceDocxStructureExtractor().openValidated(source);
             return outputStore.storeForPrincipal(source, "source" + extension, mediaType, principalId);
         } catch (IOException e) {
             throw new IllegalStateException("failed to stage source Word document", e);
+        } finally {
+            deleteTemporary(source);
+        }
+    }
+
+    private static void requireWordUploadSize(byte[] content) {
+        if (content == null || content.length == 0 || content.length > MAX_SOURCE_UPLOAD_BYTES) {
+            throw new IllegalArgumentException("source Word document must contain 1 to 26214400 bytes");
+        }
+    }
+
+    public ObjectNode importWordFormat(String name, byte[] content, String mediaType) throws IOException {
+        requireWordUploadSize(content);
+        Path source = temporarySource(sourceExtension(mediaType));
+        try {
+            Files.write(source, content);
+            return wordFormats.importWord(name, source);
         } finally {
             deleteTemporary(source);
         }
@@ -258,20 +295,41 @@ public final class ExternalDocumentToolApplication {
         return outputStore.purgeExpired(now) + diagramStore.purgeExpired(now) + aiReviews.purgeExpired(now);
     }
 
+    public byte[] exportWordStyleReport(String id, JsonNode draft, String principalId) throws IOException {
+        ObjectNode layout = wordFormats.reportLayout(id, draft);
+        DocumentSpec spec = cn.bugstack.application.template.WordStyleSampleReport.create(
+                mapper.treeToValue(layout, cn.bugstack.protocol.document.DocumentLayoutSpec.class));
+        resolveStyleTemplate(spec, principalId);
+        return documents.exportToBytes(spec, ReportOutputFormat.DOCX);
+    }
+
     /** 供 REST 等协议适配器在提交任务前执行无副作用 DocumentSpec 校验。 */
     public void validateDocument(JsonNode documentSpec) {
+        validateDocument(documentSpec, "system");
+    }
+
+    public void validateDocument(JsonNode documentSpec, String principalId) {
         if (documentSpec == null || !documentSpec.isObject()) {
             throw new IllegalArgumentException("documentSpec must be a JSON object");
         }
-        DocumentSpec spec = documentCodec.read(documentSpec.toString());
+        JsonNode resolved = documentSpec.deepCopy();
+        bindWordFormat(resolved);
+        DocumentSpec spec = documentCodec.read(resolved.toString());
+        resolveStyleTemplate(spec, principalId);
         documents.validate(spec);
         externalSafety.validateOrThrow(spec);
     }
 
     /** 校验后返回文档规模和预估页数，供提交前容量提示使用。 */
     public DocumentCostEstimate estimateDocument(JsonNode documentSpec) {
-        validateDocument(documentSpec);
-        return costEstimator.estimate(documentCodec.read(documentSpec.toString()));
+        return estimateDocument(documentSpec, "system");
+    }
+
+    public DocumentCostEstimate estimateDocument(JsonNode documentSpec, String principalId) {
+        validateDocument(documentSpec, principalId);
+        JsonNode resolved = documentSpec.deepCopy();
+        bindWordFormat(resolved);
+        return costEstimator.estimate(documentCodec.read(resolved.toString()));
     }
 
     /** 校验模板数据、执行受限映射并校验映射后的 DocumentSpec，但不生成文件或图工件。 */
@@ -368,8 +426,10 @@ public final class ExternalDocumentToolApplication {
         ObjectNode specJson = (ObjectNode) arguments.deepCopy();
         ReportOutputFormat format = outputFormat(specJson);
         specJson.remove("outputFormat");
+        bindWordFormat(specJson);
         DocumentSpec spec = documentCodec.read(specJson.toString());
         externalSafety.validateOrThrow(spec);
+        resolveStyleTemplate(spec, principalId);
         materializeAssets(spec, principalId);
         Path output = temporaryOutput(format);
         ExternalArtifactReference artifact;
@@ -540,6 +600,47 @@ public final class ExternalDocumentToolApplication {
             throw new IllegalStateException("failed to stage source Word document", e);
         } finally {
             deleteTemporary(source);
+        }
+    }
+
+    public ObjectNode importReportStyles(String sourceArtifactId, String principalId) {
+        return importReportStyles(sourceArtifactId, principalId, "SRS");
+    }
+
+    public ObjectNode importReportStyles(String sourceArtifactId, String principalId, String category) {
+        return withSourceDocx(sourceArtifactId, requirePrincipalId(principalId), source -> {
+            cn.bugstack.application.template.importer.ReportWordStyleImporter.Result parsed =
+                    new cn.bugstack.application.template.importer.ReportWordStyleImporter().parse(source, category);
+            ExternalArtifactReference artifact = outputStore.storeForPrincipal(parsed.document, "report-styles.docx",
+                    DOCX_MEDIA_TYPE, principalId);
+            parsed.description.with("layout").put("styleTemplateArtifactId", artifact.getArtifactId());
+            parsed.description.set("artifact", artifactNode(artifact));
+            return parsed.description;
+        });
+    }
+
+    private void resolveStyleTemplate(DocumentSpec spec, String principalId) {
+        if (spec.getLayout() == null) return;
+        String baseId = spec.getLayout().getStyleTemplateBaseId();
+        if (baseId != null) {
+            if (spec.getLayout().getStyleTemplateArtifactId() != null)
+                throw new IllegalArgumentException("Select a single Word style template");
+            spec.getLayout().setResolvedStyleTemplate(wordFormats.openBase(baseId));
+            return;
+        }
+        if (spec.getLayout().getStyleTemplateArtifactId() == null) return;
+        String id = UUID.fromString(spec.getLayout().getStyleTemplateArtifactId()).toString();
+        ResolvedExternalArtifact artifact = outputStore.resolveForPrincipal("omni-office://artifacts/" + id,
+                requirePrincipalId(principalId), false);
+        if (!"report-styles.docx".equals(artifact.getReference().getFileName())
+                || !DOCX_MEDIA_TYPE.equals(artifact.getReference().getMediaType())) {
+            throw new IllegalArgumentException("expected an imported report style template");
+        }
+        try {
+            spec.getLayout().setResolvedStyleTemplate(new cn.bugstack.office.docx.style.ImportedWordTemplate(
+                    Files.readAllBytes(artifact.getContentPath())));
+        } catch (IOException e) {
+            throw new IllegalStateException("cannot read report style template", e);
         }
     }
 

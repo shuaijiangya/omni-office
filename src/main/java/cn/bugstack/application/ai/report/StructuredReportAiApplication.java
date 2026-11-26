@@ -10,6 +10,7 @@ import cn.bugstack.export.api.ReportOutputFormat;
 import cn.bugstack.protocol.document.DocumentMetadataSpec;
 import cn.bugstack.protocol.document.DocumentSpec;
 import cn.bugstack.protocol.document.DocumentStyleProfile;
+import cn.bugstack.protocol.document.DocumentLayoutSpec;
 import cn.bugstack.protocol.document.SectionSpec;
 import cn.bugstack.protocol.document.block.BlockSpec;
 import cn.bugstack.protocol.document.block.BulletListBlockSpec;
@@ -90,19 +91,7 @@ public final class StructuredReportAiApplication {
         List<ResolvedSection> outline = resolve(template, businessData);
         DocumentSpec document = new DocumentSpec();
         document.setMetadata(new DocumentMetadataSpec(requiredText(template, "title", "template")));
-        String profile = optionalText(template, "styleProfile", "DEFAULT");
-        try {
-            document.getLayout().setStyleProfile(DocumentStyleProfile.valueOf(profile));
-        } catch (IllegalArgumentException e) {
-            throw new IllegalArgumentException("unknown styleProfile: " + profile, e);
-        }
-        if (template.has("tableOfContentsDepth")) {
-            int depth = template.path("tableOfContentsDepth").asInt(-1);
-            if (depth < 1 || depth > 9) {
-                throw new IllegalArgumentException("tableOfContentsDepth must be 1..9");
-            }
-            document.getLayout().setTableOfContentsDepth(depth);
-        }
+        document.setLayout(readLayout(template));
 
         List<List<BlockSpec>> parentBlocks = new ArrayList<>();
         parentBlocks.add(Collections.emptyList());
@@ -132,18 +121,39 @@ public final class StructuredReportAiApplication {
     /** 只校验模板及其业务数据引用，不调用模型，也不生成文档。 */
     public void validateTemplate(JsonNode template, JsonNode businessData) {
         resolve(template, businessData);
+        readLayout(template);
+    }
+
+    private DocumentLayoutSpec readLayout(JsonNode template) {
+        DocumentLayoutSpec layout = new DocumentLayoutSpec();
         String profile = optionalText(template, "styleProfile", "DEFAULT");
         try {
-            DocumentStyleProfile.valueOf(profile);
+            layout.setStyleProfile(DocumentStyleProfile.valueOf(profile));
         } catch (IllegalArgumentException e) {
             throw new IllegalArgumentException("unknown styleProfile: " + profile, e);
         }
+        if (template.has("formFormat")) {
+            if (!template.has("styleProfile")) layout.setStyleProfile(DocumentStyleProfile.WORD_NATIVE);
+            layout.setFormFormat(template.get("formFormat"));
+            validator.validateLayout(layout).throwIfInvalid();
+        }
         if (template.has("tableOfContentsDepth")) {
             int depth = template.path("tableOfContentsDepth").asInt(-1);
-            if (depth < 1 || depth > 9) {
-                throw new IllegalArgumentException("tableOfContentsDepth must be 1..9");
-            }
+            if (depth < 1 || depth > 9) throw new IllegalArgumentException("tableOfContentsDepth must be 1..9");
+            layout.setTableOfContentsDepth(depth);
         }
+        if (template.has("wordStyles")) {
+            JsonNode selections = template.get("wordStyles");
+            if (!selections.isObject()) throw new IllegalArgumentException("wordStyles must be an object");
+            java.util.Map<String, String> styles = new java.util.LinkedHashMap<>();
+            selections.fields().forEachRemaining(entry -> {
+                if (!entry.getValue().isTextual()) throw new IllegalArgumentException("expected Word style name");
+                styles.put(entry.getKey(), entry.getValue().textValue());
+            });
+            layout.setWordStyles(styles);
+            validator.validateLayout(layout).throwIfInvalid();
+        }
+        return layout;
     }
 
     /** 生成并通过当前统一导出链路写入 Word 文件。 */

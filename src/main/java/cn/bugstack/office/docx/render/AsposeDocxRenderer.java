@@ -19,6 +19,11 @@ import cn.bugstack.office.docx.model.DocxPageSetup;
 import cn.bugstack.office.docx.model.DocxPaperSize;
 import cn.bugstack.office.docx.model.DocumentNode;
 import cn.bugstack.office.docx.model.ImageInline;
+import cn.bugstack.office.docx.model.FootnoteInline;
+import cn.bugstack.office.docx.style.WordStyleTemplate;
+import cn.bugstack.office.docx.style.FormFormatStandard;
+import com.aspose.words.FootnoteType;
+import com.aspose.words.StyleType;
 import cn.bugstack.office.docx.model.ParagraphListType;
 import cn.bugstack.office.docx.model.ParagraphNode;
 import cn.bugstack.office.docx.model.PageBreakNode;
@@ -45,6 +50,7 @@ import com.aspose.words.DocumentBuilder;
 import com.aspose.words.Field;
 import com.aspose.words.FieldType;
 import com.aspose.words.HeaderFooterType;
+import com.aspose.words.HeaderFooter;
 import com.aspose.words.LineSpacingRule;
 import com.aspose.words.LineStyle;
 import com.aspose.words.List;
@@ -82,6 +88,8 @@ import java.nio.file.Files;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.util.HashMap;
+import java.util.Map;
 
 /**
  * 基于 Aspose Words 的 docx 渲染器。
@@ -142,8 +150,7 @@ public class AsposeDocxRenderer implements DocxRenderer {
         }
         try {
             AsposeWordsLicenseLoader.applyConfiguredLicense();
-            Document asposeDocument = new Document();
-            clearHeadingTextEffects(asposeDocument);
+            Document asposeDocument = createDocument();
             DocumentBuilder builder = new DocumentBuilder(asposeDocument);
             RenderContext context = new RenderContext(asposeDocument, builder, styleRegistry);
             context.setHeadingNumberingEnabled(document.isHeadingNumberingEnabled());
@@ -152,9 +159,9 @@ public class AsposeDocxRenderer implements DocxRenderer {
             }
             applyDocumentMetadata(document, asposeDocument);
             applyPageSetup(document.getPageSetup(), asposeDocument);
-            configureTableOfContentsStyles(asposeDocument);
+            if (!usesWordStyles()) configureTableOfContentsStyles(asposeDocument);
             renderFrontMatter(document, context);
-            renderTableOfContents(document, context);
+            Paragraph tocPageNumber = renderTableOfContents(document, context);
             prepareModuleSection(document, context);
             for (int i = 0; i < document.getSections().size(); i++) {
                 if (i > 0) {
@@ -163,13 +170,57 @@ public class AsposeDocxRenderer implements DocxRenderer {
                 }
                 renderSection(document.getSections().get(i), context);
             }
+            Paragraph cursor = builder.getCurrentParagraph();
+            if (usesWordStyles() && !cursor.hasChildNodes() && cursor.getPreviousSibling() instanceof Paragraph
+                    && cursor == asposeDocument.getLastSection().getBody().getLastChild()) {
+                cursor.remove();
+            }
             asposeDocument.updateFields();
-            normalizeTableOfContentsEntries(asposeDocument);
+            if (!usesWordStyles()) normalizeTableOfContentsEntries(asposeDocument);
+            if (styleRegistry.formRules() != null) applyFormTocEntries(asposeDocument);
+            styleRegistry.applyConfiguredRegions(asposeDocument);
+            if (tocPageNumber != null) {
+                var align = styleRegistry.formRules().at("/toc/pageNumberAlignment");
+                if (align.isTextual()) tocPageNumber.getParagraphFormat().setAlignment(FormFormatStandard.alignment(align.asText()));
+            }
+            applyHeadingNumberSizes(asposeDocument, context.getHeadingList());
             markDynamicFieldsDirty(asposeDocument);
             asposeDocument.save(output, com.aspose.words.SaveFormat.DOCX);
         } catch (Exception e) {
             throw new DocxRenderException("render docx failed", e);
         }
+    }
+
+    private boolean usesWordStyles() {
+        return styleRegistry.getWordTemplate() != null;
+    }
+
+    private Document createDocument() throws Exception {
+        WordStyleTemplate template = styleRegistry.getWordTemplate();
+        if (template == null) {
+            Document document = new Document();
+            clearHeadingTextEffects(document);
+            return document;
+        }
+        try (InputStream input = styleRegistry.openWordTemplate()) {
+            Document document = new Document(input);
+            styleRegistry.applyConfiguredStyles(document);
+            return document;
+        }
+    }
+
+    private void useParagraphStyle(DocumentBuilder builder, String name) throws Exception {
+        builder.getParagraphFormat().clearFormatting();
+        builder.getFont().clearFormatting();
+        builder.getParagraphFormat().setStyle(requireStyle(builder.getDocument(), name, StyleType.PARAGRAPH));
+    }
+
+    private Style requireStyle(Document document, String name, int type) {
+        Style style = document.getStyles().get(name);
+        if (style == null || style.getType() != type) {
+            throw new IllegalArgumentException("missing or incompatible Word style: " + name);
+        }
+        return style;
     }
 
     /** 将封装层元数据同步到 Aspose 文档属性。 */
@@ -223,15 +274,22 @@ public class AsposeDocxRenderer implements DocxRenderer {
     /** 渲染文档封面。 */
     private void renderCoverPage(CoverPageNode cover, RenderContext context) throws Exception {
         DocumentBuilder builder = context.getBuilder();
-        builder.getParagraphFormat().setAlignment(ParagraphAlignment.CENTER);
-        builder.getFont().setNameFarEast("黑体");
-        builder.getFont().setNameAscii("Times New Roman");
-        builder.getFont().setSize(22);
-        builder.getFont().setBold(true);
-        builder.writeln(cover.getDocumentName());
-        builder.writeln();
-        builder.getFont().setSize(14);
-        builder.getFont().setBold(false);
+        if (usesWordStyles()) {
+            useParagraphStyle(builder, styleRegistry.selectedStyle("title", "Title"));
+            builder.writeln(cover.getDocumentName());
+            builder.writeln();
+            useParagraphStyle(builder, styleRegistry.selectedStyle("subtitle", "Subtitle"));
+        } else {
+            builder.getParagraphFormat().setAlignment(ParagraphAlignment.CENTER);
+            builder.getFont().setNameFarEast("黑体");
+            builder.getFont().setNameAscii("Times New Roman");
+            builder.getFont().setSize(22);
+            builder.getFont().setBold(true);
+            builder.writeln(cover.getDocumentName());
+            builder.writeln();
+            builder.getFont().setSize(14);
+            builder.getFont().setBold(false);
+        }
         builder.writeln("项目名称：" + cover.getProjectName());
         builder.writeln("文档版本：" + cover.getVersion());
         builder.getParagraphFormat().clearFormatting();
@@ -280,10 +338,14 @@ public class AsposeDocxRenderer implements DocxRenderer {
         TableStyle tableStyle = styleRegistry.getTableStyle("TableHeader");
         for (String value : values) {
             builder.insertCell();
-            builder.getCellFormat().getBorders().setLineStyle(LineStyle.SINGLE);
+            if (!usesWordStyles()) builder.getCellFormat().getBorders().setLineStyle(LineStyle.SINGLE);
             builder.getCellFormat().setVerticalAlignment(CellVerticalAlignment.CENTER);
-            builder.getParagraphFormat().setAlignment(ParagraphAlignment.CENTER);
-            applyTableTextStyle(resolveTableTextStyle(tableStyle, null, header ? 0 : 1), builder);
+            if (usesWordStyles()) {
+                useWordTableText(builder, header);
+            } else {
+                builder.getParagraphFormat().setAlignment(ParagraphAlignment.CENTER);
+                applyTableTextStyle(resolveTableTextStyle(tableStyle, null, header ? 0 : 1), builder);
+            }
             builder.write(value);
         }
         builder.endRow();
@@ -292,6 +354,8 @@ public class AsposeDocxRenderer implements DocxRenderer {
     /** 完成内置简单表格并应用与业务表格一致的响应式宽度。 */
     private void finishSimpleTable(DocumentBuilder builder) throws Exception {
         Table table = builder.endTable();
+        if (usesWordStyles()) table.setStyle(requireStyle(builder.getDocument(),
+                styleRegistry.selectedStyle("table", "Table Grid"), StyleType.TABLE));
         double availableWidth = resolveAvailablePageWidth(builder);
         table.setAllowAutoFit(false);
         table.setPreferredWidth(PreferredWidth.fromPoints(availableWidth));
@@ -305,7 +369,7 @@ public class AsposeDocxRenderer implements DocxRenderer {
                 cell.getCellFormat().setWidth(cellWidth);
                 cell.getCellFormat().setPreferredWidth(PreferredWidth.fromPoints(cellWidth));
                 cell.getCellFormat().setVerticalAlignment(CellVerticalAlignment.CENTER);
-                cell.getFirstParagraph().getParagraphFormat().setAlignment(ParagraphAlignment.CENTER);
+                if (!usesWordStyles()) cell.getFirstParagraph().getParagraphFormat().setAlignment(ParagraphAlignment.CENTER);
             }
         }
         builder.writeln();
@@ -353,13 +417,15 @@ public class AsposeDocxRenderer implements DocxRenderer {
         com.aspose.words.Section currentSection = builder.getCurrentSection();
         if (headerText != null && !headerText.trim().isEmpty()) {
             builder.moveToHeaderFooter(HeaderFooterType.HEADER_PRIMARY);
-            builder.getParagraphFormat().setAlignment(ParagraphAlignment.CENTER);
+            if (usesWordStyles()) useParagraphStyle(builder, styleRegistry.selectedStyle("header", "Header"));
+            else builder.getParagraphFormat().setAlignment(ParagraphAlignment.CENTER);
             builder.write(headerText);
         }
         if (footerText != null && !footerText.trim().isEmpty()) {
             builder.moveTo(currentSection.getBody().getLastParagraph());
             builder.moveToHeaderFooter(HeaderFooterType.FOOTER_PRIMARY);
-            builder.getParagraphFormat().setAlignment(ParagraphAlignment.CENTER);
+            if (usesWordStyles()) useParagraphStyle(builder, styleRegistry.selectedStyle("footer", "Footer"));
+            else builder.getParagraphFormat().setAlignment(ParagraphAlignment.CENTER);
             writeTextWithPageField(footerText, builder);
         }
         builder.moveTo(currentSection.getBody().getLastParagraph());
@@ -391,31 +457,63 @@ public class AsposeDocxRenderer implements DocxRenderer {
         for (Field field : document.getRange().getFields()) {
             if (field.getType() == FieldType.FIELD_PAGE
                     || field.getType() == FieldType.FIELD_PAGE_REF
-                    || field.getType() == FieldType.FIELD_TOC) {
+                    || (field.getType() == FieldType.FIELD_TOC && styleRegistry.formRules() == null)) {
                 field.isDirty(true);
+            } else if (field.getType() == FieldType.FIELD_TOC) {
+                // 打开时保留已排好的目录及其局部格式，用户仍可手动更新整个目录。
+                field.isDirty(false);
             }
         }
     }
 
     /** 在独立 Section 中插入目录域并设置目录专属页脚。 */
-    private void renderTableOfContents(DocumentNode document, RenderContext context) throws Exception {
+    private Paragraph renderTableOfContents(DocumentNode document, RenderContext context) throws Exception {
         if (!document.isTableOfContentsEnabled()) {
-            return;
+            return null;
         }
         DocumentBuilder builder = context.getBuilder();
         clearHeaderFooter(builder.getCurrentSection());
         builder.getPageSetup().setRestartPageNumbering(true);
         builder.getPageSetup().setPageStartingNumber(1);
-        builder.getPageSetup().setPageNumberStyle(NumberStyle.UPPERCASE_ROMAN);
+        var rules = styleRegistry.formRules();
+        var toc = rules == null ? null : rules.path("toc");
+        builder.getPageSetup().setPageNumberStyle(toc == null ? NumberStyle.UPPERCASE_ROMAN :
+                FormFormatStandard.PAGE_NUMBER_STYLES.getOrDefault(toc.path("pageNumberFormat").asText(), NumberStyle.UPPERCASE_ROMAN));
         writeHeaderFooter(builder, null, document.getTableOfContentsFooterText());
-        applyTableOfContentsTitleStyle(builder);
+        HeaderFooter footer = builder.getCurrentSection().getHeadersFooters().getByHeaderFooterType(HeaderFooterType.FOOTER_PRIMARY);
+        if (usesWordStyles()) useParagraphStyle(builder, styleRegistry.selectedStyle("tocTitle", "TOC Heading"));
+        else applyTableOfContentsTitleStyle(builder);
         builder.write(document.getTableOfContentsTitle());
+        if (rules != null) FormFormatStandard.applyToParagraph(builder.getCurrentParagraph(), rules.path("tocTitle"));
         builder.writeln();
         prepareTableOfContentsField(builder);
-        builder.insertTableOfContents("\\o \"1-" + document.getTableOfContentsDepth() + "\" \\h \\z \\u");
+        String switches = "\\o \"1-" + document.getTableOfContentsDepth() + "\" \\h \\z \\u";
+        if (toc != null && "左对齐".equals(toc.path("pageNumberAlignment").asText())) switches += " \\p \" \"";
+        builder.insertTableOfContents(switches);
         builder.writeln();
         builder.getParagraphFormat().clearFormatting();
         builder.getFont().clearFormatting();
+        return toc != null && toc.has("pageNumberAlignment") && footer != null ? footer.getFirstParagraph() : null;
+    }
+
+    private void applyFormTocEntries(Document document) throws Exception {
+        var rules = styleRegistry.formRules();
+        var toc = rules.path("toc");
+        for (Object node : document.getChildNodes(NodeType.PARAGRAPH, true)) {
+            Paragraph paragraph = (Paragraph) node;
+            int level = toTableOfContentsLevelIndex(paragraph.getParagraphFormat().getStyleIdentifier());
+            if (level < 0) continue;
+            // A refreshed TOC can copy direct character formatting from the source headings.
+            for (Run run : paragraph.getRuns()) run.getFont().clearFormatting();
+            paragraph.getParagraphBreakFont().clearFormatting();
+            FormFormatStandard.applyToParagraph(paragraph, rules.path("tocEntry"));
+            if ("左对齐".equals(toc.path("pageNumberAlignment").asText())) {
+                var stops = paragraph.getParagraphFormat().getTabStops();
+                for (int i = stops.getCount() - 1; i >= 0; i--) {
+                    if (stops.get(i).getAlignment() == com.aspose.words.TabAlignment.RIGHT) stops.removeByIndex(i);
+                }
+            }
+        }
     }
 
     /**
@@ -535,6 +633,10 @@ public class AsposeDocxRenderer implements DocxRenderer {
         return levelIndex >= 0 && levelIndex < 9 ? levelIndex : -1;
     }
 
+    private boolean isFigure(DocxInline inline) {
+        return inline instanceof ImageInline || inline instanceof ChartInline || inline instanceof VisioInline;
+    }
+
     /** 按块级节点顺序渲染章节内容。 */
     private void renderSection(SectionNode section, RenderContext context) throws Exception {
         for (DocxBlock block : section.getBlocks()) {
@@ -560,6 +662,7 @@ public class AsposeDocxRenderer implements DocxRenderer {
     /** 将图表节点渲染为 Word 内可继续编辑的原生图表对象。 */
     private void renderChart(ChartNode source, RenderContext context) throws Exception {
         DocumentBuilder builder = context.getBuilder();
+        if (usesWordStyles()) useParagraphStyle(builder, styleRegistry.selectedStyle("figure", "Report Figure"));
         insertChart(source, context);
         builder.writeln();
         builder.getParagraphFormat().clearFormatting();
@@ -569,7 +672,7 @@ public class AsposeDocxRenderer implements DocxRenderer {
     /** 在当前 Aspose 段落位置插入 Word 原生图表，不负责结束段落。 */
     private void insertChart(ChartNode source, RenderContext context) throws Exception {
         DocumentBuilder builder = context.getBuilder();
-        builder.getParagraphFormat().setAlignment(ParagraphAlignment.CENTER);
+        if (!usesWordStyles()) builder.getParagraphFormat().setAlignment(ParagraphAlignment.CENTER);
         com.aspose.words.PageSetup page = builder.getCurrentSection().getPageSetup();
         double availableWidth = page.getPageWidth() - page.getLeftMargin() - page.getRightMargin();
         double renderedWidth = Math.min(source.getWidthPoints(), availableWidth);
@@ -693,6 +796,9 @@ public class AsposeDocxRenderer implements DocxRenderer {
         if (paragraph.getListType() == ParagraphListType.NONE) {
             endActiveList(context);
         }
+        if ("Heading1".equals(styleName) && styleRegistry.usesChapterCaptionNumbers()) {
+            context.beginCaptionChapter();
+        }
         applyParagraphStyle(paragraph, builder);
         applyListFormat(paragraph, context);
         applyHeadingNumberingIfNeeded(styleName, context);
@@ -801,6 +907,25 @@ public class AsposeDocxRenderer implements DocxRenderer {
         return headingList;
     }
 
+    /** 将模板和局部规则确定的字号写入自动编号，供 Word 和 WPS 直接读取。 */
+    private void applyHeadingNumberSizes(Document document, List headingList) {
+        if (headingList == null) return;
+        Map<Integer, Double> sizes = new HashMap<>();
+        for (Object node : document.getChildNodes(NodeType.PARAGRAPH, true)) {
+            Paragraph paragraph = (Paragraph) node;
+            var format = paragraph.getListFormat();
+            if (!format.isListItem() || format.getList().getListId() != headingList.getListId()) continue;
+            var mark = paragraph.getParagraphBreakFont();
+            double size = mark.getSize();
+            mark.setSize(size);
+            sizes.merge(format.getListLevelNumber(), size, (previous, current) -> previous.equals(current) ? current : 0D);
+        }
+        // 同级标题有不同的局部字号时，由各自的段落标记提供字号，保持编号连续。
+        sizes.forEach((level, size) -> {
+            if (size > 0) headingList.getListLevels().get(level).getFont().setSize(size);
+        });
+    }
+
     /**
      * 统一标题多级列表的编号和正文左边界。
      *
@@ -837,14 +962,24 @@ public class AsposeDocxRenderer implements DocxRenderer {
     /** 渲染题注并记录可交叉引用的题注编号。 */
     private void renderCaption(CaptionNode caption, RenderContext context) throws Exception {
         DocumentBuilder builder = context.getBuilder();
-        ParagraphNode styleCarrier = new ParagraphNode();
-        styleCarrier.setStyleName(caption.getStyleName());
-        applyParagraphStyle(styleCarrier, builder);
-        int number = nextCaptionNumber(caption, context);
-        if (caption.getId() != null && !caption.getId().trim().isEmpty()) {
-            context.rememberCaptionNumber(captionKey(caption.getType(), caption.getId()), number);
+        if (usesWordStyles()) {
+            String role = caption.getType() == CaptionType.TABLE ? "tableCaption" : "figureCaption";
+            String fallback = styleRegistry.formRules() == null ? "Caption" : FormFormatStandard.PARAGRAPH_STYLES.get(role);
+            useParagraphStyle(builder, styleRegistry.selectedStyle(role, fallback));
+        } else {
+            ParagraphNode styleCarrier = new ParagraphNode();
+            styleCarrier.setStyleName(caption.getStyleName());
+            applyParagraphStyle(styleCarrier, builder);
         }
-        builder.write(formatCaptionText(caption, number));
+        if (caption.isAutoNumbered()) {
+            int number = nextCaptionNumber(caption, context);
+            String label = context.captionLabel(number);
+            if (caption.getId() != null && !caption.getId().trim().isEmpty()) {
+                context.rememberCaptionLabel(captionKey(caption.getType(), caption.getId()), label);
+            }
+            builder.write(caption.getType().getLabel() + " " + label + " ");
+        }
+        builder.write(caption.getText());
         builder.writeln();
         builder.getParagraphFormat().clearFormatting();
         builder.getFont().clearFormatting();
@@ -858,11 +993,6 @@ public class AsposeDocxRenderer implements DocxRenderer {
         return context.nextFigureCaptionNumber();
     }
 
-    /** 组装包含标签、序号和正文的题注文本。 */
-    private String formatCaptionText(CaptionNode caption, int number) {
-        return caption.getType().getLabel() + " " + number + " " + caption.getText();
-    }
-
     /** 生成题注交叉引用使用的内部键。 */
     private String captionKey(CaptionType type, String captionId) {
         return type.name() + ":" + captionId;
@@ -872,6 +1002,28 @@ public class AsposeDocxRenderer implements DocxRenderer {
     private void applyParagraphStyle(ParagraphNode paragraph, DocumentBuilder builder) throws Exception {
         String styleName = resolveStyleName(paragraph);
         Integer styleIdentifier = toStyleIdentifier(styleName);
+        if (usesWordStyles()) {
+            if (paragraph.getStyleName() == null || paragraph.getStyleName().isBlank()) {
+                boolean figure = paragraph.getInlines().size() == 1 && isFigure(paragraph.getInlines().get(0));
+                String name = figure ? styleRegistry.selectedStyle("figure", "Report Figure") : styleRegistry.selectedStyle("body", "Body Text");
+                useParagraphStyle(builder, name);
+            } else if ("Title".equals(styleName)) {
+                useParagraphStyle(builder, styleRegistry.selectedStyle("title", "Title"));
+            } else if ("CodeBlock".equals(styleName)) {
+                useParagraphStyle(builder, "Macro Text");
+            } else if (toHeadingLevel(styleName) > 0) {
+                int level = toHeadingLevel(styleName);
+                useParagraphStyle(builder, styleRegistry.selectedStyle("heading" + level, "Heading " + level));
+                builder.getParagraphFormat().setOutlineLevel(OutlineLevel.LEVEL_1 + level - 1);
+            } else if (styleIdentifier != null) {
+                builder.getFont().clearFormatting();
+                builder.getParagraphFormat().clearFormatting();
+                builder.getParagraphFormat().setStyleIdentifier(styleIdentifier);
+            } else {
+                useParagraphStyle(builder, styleName);
+            }
+            return;
+        }
         if (styleIdentifier != null) {
             builder.getParagraphFormat().setStyleIdentifier(styleIdentifier);
         }
@@ -1039,6 +1191,9 @@ public class AsposeDocxRenderer implements DocxRenderer {
         DocumentBuilder builder = context.getBuilder();
         if (inline instanceof TextRunInline) {
             renderTextRun((TextRunInline) inline, builder);
+        } else if (inline instanceof FootnoteInline) {
+            builder.insertFootnote(FootnoteType.FOOTNOTE, ((FootnoteInline) inline).getText())
+                    .getFirstParagraph().getParagraphFormat().setStyleIdentifier(StyleIdentifier.FOOTNOTE_TEXT);
         } else if (inline instanceof CaptionRefInline) {
             renderCaptionReference((CaptionRefInline) inline, context);
         } else if (inline instanceof ImageInline) {
@@ -1059,41 +1214,36 @@ public class AsposeDocxRenderer implements DocxRenderer {
             builder.write(textRun.getText());
             return;
         }
-        String inheritedAsciiFont = builder.getFont().getNameAscii();
-        String inheritedFarEastFont = builder.getFont().getNameFarEast();
-        double inheritedSize = builder.getFont().getSize();
-        boolean inheritedBold = builder.getFont().getBold();
-        boolean inheritedItalic = builder.getFont().getItalic();
-        int inheritedUnderline = builder.getFont().getUnderline();
-        Color inheritedColor = builder.getFont().getColor();
+        builder.pushFont();
         try {
-            if (style.getFontFamily() != null && !style.getFontFamily().trim().isEmpty()) {
-                builder.getFont().setNameAscii(style.getFontFamily());
-                builder.getFont().setNameFarEast(style.getFontFamily());
-            }
-            if (style.getAsciiFontFamily() != null && !style.getAsciiFontFamily().trim().isEmpty()) {
-                builder.getFont().setNameAscii(style.getAsciiFontFamily());
-            }
-            if (style.getFarEastFontFamily() != null && !style.getFarEastFontFamily().trim().isEmpty()) {
-                builder.getFont().setNameFarEast(style.getFarEastFontFamily());
-            }
-            if (style.getFontSize() != null) builder.getFont().setSize(style.getFontSize());
-            if (style.isBoldSet()) builder.getFont().setBold(style.isBold());
-            if (style.isItalicSet()) builder.getFont().setItalic(style.isItalic());
-            if (style.isUnderlineSet()) {
-                builder.getFont().setUnderline(style.isUnderline() ? Underline.SINGLE : Underline.NONE);
-            }
-            if (style.getColor() != null) builder.getFont().setColor(Color.decode(style.getColor()));
+            applyRunOverride(style, builder);
             builder.write(textRun.getText());
         } finally {
-            builder.getFont().setNameAscii(inheritedAsciiFont);
-            builder.getFont().setNameFarEast(inheritedFarEastFont);
-            builder.getFont().setSize(inheritedSize);
-            builder.getFont().setBold(inheritedBold);
-            builder.getFont().setItalic(inheritedItalic);
-            builder.getFont().setUnderline(inheritedUnderline);
-            builder.getFont().setColor(inheritedColor);
+            builder.popFont();
         }
+    }
+
+    private void applyRunOverride(RunStyle style, DocumentBuilder builder) throws Exception {
+        if (style.getStyleName() != null) {
+            builder.getFont().setStyle(requireStyle(builder.getDocument(), style.getStyleName(), StyleType.CHARACTER));
+        }
+        if (style.getFontFamily() != null && !style.getFontFamily().trim().isEmpty()) {
+            builder.getFont().setNameAscii(style.getFontFamily());
+            builder.getFont().setNameFarEast(style.getFontFamily());
+        }
+        if (style.getAsciiFontFamily() != null && !style.getAsciiFontFamily().trim().isEmpty()) {
+            builder.getFont().setNameAscii(style.getAsciiFontFamily());
+        }
+        if (style.getFarEastFontFamily() != null && !style.getFarEastFontFamily().trim().isEmpty()) {
+            builder.getFont().setNameFarEast(style.getFarEastFontFamily());
+        }
+        if (style.getFontSize() != null) builder.getFont().setSize(style.getFontSize());
+        if (style.isBoldSet()) builder.getFont().setBold(style.isBold());
+        if (style.isItalicSet()) builder.getFont().setItalic(style.isItalic());
+        if (style.isUnderlineSet()) {
+            builder.getFont().setUnderline(style.isUnderline() ? Underline.SINGLE : Underline.NONE);
+        }
+        if (style.getColor() != null) builder.getFont().setColor(Color.decode(style.getColor()));
     }
 
     /**
@@ -1154,7 +1304,7 @@ public class AsposeDocxRenderer implements DocxRenderer {
 
     /** 写入已记录题注的交叉引用文本。 */
     private void renderCaptionReference(CaptionRefInline reference, RenderContext context) throws Exception {
-        Integer number = context.findCaptionNumber(captionKey(reference.getType(), reference.getCaptionId()));
+        String number = context.findCaptionLabel(captionKey(reference.getType(), reference.getCaptionId()));
         context.getBuilder().write(reference.getType().getLabel() + " " + (number == null ? "?" : number));
     }
 
@@ -1178,6 +1328,9 @@ public class AsposeDocxRenderer implements DocxRenderer {
         DocumentBuilder builder = context.getBuilder();
         TableStyle tableStyle = styleRegistry.getTableStyle(table.getStyleName());
         double availableWidth = resolveAvailablePageWidth(builder);
+        // 相邻的两张表需要用段落隔开，否则 Word 可能合并它们。
+        Paragraph cursor = builder.getCurrentParagraph();
+        if (!cursor.hasChildNodes() && cursor.getPreviousSibling() instanceof Table) builder.writeln();
         builder.startTable();
         for (int rowIndex = 0; rowIndex < table.getRows().size(); rowIndex++) {
             TableRowNode row = table.getRows().get(rowIndex);
@@ -1199,6 +1352,13 @@ public class AsposeDocxRenderer implements DocxRenderer {
             builder.endRow();
         }
         Table renderedTable = builder.endTable();
+        if (usesWordStyles()) {
+            String name = table.getStyleName();
+            if ("TableHeader".equals(name) || "TableNormal".equals(name)) name = "Table Grid";
+            if ("TableCell".equals(name)) name = "Table Normal";
+            renderedTable.setStyle(requireStyle(builder.getDocument(), name, StyleType.TABLE));
+            renderedTable.getFirstRow().getRowFormat().setHeadingFormat(!"TableCell".equals(table.getStyleName()));
+        }
         renderedTable.setAlignment(toAsposeTableAlignment(table.getAlignment()));
         if (tableStyle != null && tableStyle.isRepeatHeaderRow() && renderedTable.getFirstRow() != null) {
             renderedTable.getFirstRow().getRowFormat().setHeadingFormat(true);
@@ -1209,7 +1369,7 @@ public class AsposeDocxRenderer implements DocxRenderer {
         // 根据当前 Section 的纸张、方向和页边距生成完整 OOXML 几何，避免不同 Word 渲染器解释不一致。
         renderedTable.setAllowAutoFit(false);
         renderedTable.setPreferredWidth(PreferredWidth.fromPoints(availableWidth));
-        builder.writeln();
+        // endTable 已将光标移至表后的段落，后续题注或正文可直接写入。
         builder.getCellFormat().clearFormatting();
         builder.getParagraphFormat().clearFormatting();
         builder.getFont().clearFormatting();
@@ -1220,7 +1380,9 @@ public class AsposeDocxRenderer implements DocxRenderer {
                                      double availableWidth,
                                      DocumentBuilder builder) throws Exception {
         builder.getCellFormat().clearFormatting();
-        if (tableStyle == null) {
+        if (usesWordStyles()) {
+            applyWordCellText(table, rowIndex, builder);
+        } else if (tableStyle == null) {
             builder.getCellFormat().setHorizontalMerge(CellMerge.NONE);
         } else {
             if (tableStyle.isBordered()) {
@@ -1229,7 +1391,7 @@ public class AsposeDocxRenderer implements DocxRenderer {
             }
             builder.getFont().setBold(tableStyle.isHeaderBold() && rowIndex == 0);
         }
-        applyTableTextStyle(resolveTableTextStyle(tableStyle, table, rowIndex), builder);
+        if (!usesWordStyles()) applyTableTextStyle(resolveTableTextStyle(tableStyle, table, rowIndex), builder);
         // 横向合并仍由多个物理单元格组成：起始格和后续格必须各占一列，避免重复累计宽度。
         double width = resolveColumnWidth(table, columnIndex, availableWidth);
         if (width > 0) {
@@ -1248,8 +1410,12 @@ public class AsposeDocxRenderer implements DocxRenderer {
             builder.getCellFormat().getBorders().setLineStyle(LineStyle.SINGLE);
             builder.getCellFormat().getBorders().setLineWidth(0.5);
         }
-        builder.getFont().setBold(tableStyle != null && tableStyle.isHeaderBold() && rowIndex == 0);
-        applyTableTextStyle(resolveTableTextStyle(tableStyle, table, rowIndex), builder);
+        if (usesWordStyles()) {
+            applyWordCellText(table, rowIndex, builder);
+        } else {
+            builder.getFont().setBold(tableStyle != null && tableStyle.isHeaderBold() && rowIndex == 0);
+            applyTableTextStyle(resolveTableTextStyle(tableStyle, table, rowIndex), builder);
+        }
         builder.getCellFormat().setHorizontalMerge(CellMerge.PREVIOUS);
         builder.getCellFormat().setVerticalMerge(toAsposeCellMerge(verticalMerge));
         double width = resolveColumnWidth(table, columnIndex, availableWidth);
@@ -1259,7 +1425,18 @@ public class AsposeDocxRenderer implements DocxRenderer {
         }
     }
 
-    /** 将封装层表格对齐枚举转换为 Aspose 常量。 */
+    private void applyWordCellText(TableNode table, int rowIndex, DocumentBuilder builder) throws Exception {
+        useWordTableText(builder, rowIndex == 0);
+        RunStyle override = rowIndex == 0 ? table.getHeaderTextStyle() : table.getBodyTextStyle();
+        if (override != null) applyRunOverride(override, builder);
+    }
+
+    private void useWordTableText(DocumentBuilder builder, boolean header) throws Exception {
+        String role = header ? "tableHeader" : "tableBody";
+        String fallback = styleRegistry.formRules() == null ? "Normal" : FormFormatStandard.PARAGRAPH_STYLES.get(role);
+        useParagraphStyle(builder, styleRegistry.selectedStyle(role, fallback));
+    }
+
     private int toAsposeTableAlignment(TableHorizontalAlignment alignment) {
         if (alignment == TableHorizontalAlignment.CENTER) {
             return TableAlignment.CENTER;
@@ -1415,7 +1592,7 @@ public class AsposeDocxRenderer implements DocxRenderer {
         for (DocxBlock block : cell.getBlocks()) {
             if (block instanceof ParagraphNode) {
                 ParagraphNode paragraph = (ParagraphNode) block;
-                builder.getParagraphFormat().setAlignment(ParagraphAlignment.CENTER);
+                if (!usesWordStyles()) builder.getParagraphFormat().setAlignment(ParagraphAlignment.CENTER);
                 for (DocxInline inline : paragraph.getInlines()) {
                     renderInline(inline, context);
                 }

@@ -28,6 +28,8 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
+import cn.bugstack.office.docx.style.WordStyleTemplate;
+import cn.bugstack.office.docx.style.WordStyleTemplate.Kind;
 
 /**
  * 在 DocumentSpec 编译前执行协议版本、结构、规模和样式白名单校验。
@@ -115,6 +117,12 @@ public final class DocumentSpecValidator {
         return diagramEnabled;
     }
 
+    public DocumentSpecValidationResult validateLayout(DocumentLayoutSpec layout) {
+        ValidationState state = new ValidationState();
+        validateLayout(layout, state);
+        return state.result();
+    }
+
     private void validateLayout(DocumentLayoutSpec layout, ValidationState state) {
         if (layout == null) {
             state.add("/layout", "REQUIRED", "document layout must not be null");
@@ -123,6 +131,25 @@ public final class DocumentSpecValidator {
         if (layout.getStyleProfile() == null) {
             state.add("/layout/styleProfile", "REQUIRED", "style profile must not be null");
         }
+        if (layout.getStyleProfile() != null && layout.getStyleProfile().usesWordTemplate()) {
+            state.wordTemplate = WordStyleTemplate.valueOf(layout.getStyleProfile().name());
+        }
+        state.customTenthHeading = layout.getFormFormat() != null && layout.getFormFormat().path("rules").has("heading10");
+        if (layout.getFormFormat() != null && (state.wordTemplate == null || layout.getStyleTemplateArtifactId() != null)) {
+            state.add("/layout/formFormat", "INVALID_TEMPLATE", "formFormat requires a Word profile without an imported artifact");
+        }
+        if (layout.getStyleTemplateArtifactId() != null || layout.getStyleTemplateBaseId() != null) {
+            state.importedTemplate = layout.getResolvedStyleTemplate();
+            if (state.importedTemplate == null || layout.getStyleProfile() != cn.bugstack.protocol.document.DocumentStyleProfile.ASSESSMENT_WORD) {
+                state.add(layout.getStyleTemplateBaseId() == null ? "/layout/styleTemplateArtifactId" : "/layout/styleTemplateBaseId", "INVALID_TEMPLATE", "expected a resolved imported assessment template");
+            }
+        }
+        layout.getWordStyles().forEach((role, name) -> {
+            if (state.wordTemplate == null || !DocumentLayoutSpec.WORD_STYLE_ROLES.contains(role)
+                    || !state.hasWordStyle(name, "table".equals(role) ? Kind.TABLE : Kind.PARAGRAPH)) {
+                state.add("/layout/wordStyles/" + role, "STYLE_NOT_ALLOWED", "unknown role or incompatible Word style");
+            }
+        });
         Integer tocDepth = layout.getTableOfContentsDepth();
         if (tocDepth != null && (tocDepth < 1 || tocDepth > 9)) {
             state.add("/layout/tableOfContentsDepth", "OUT_OF_RANGE",
@@ -133,6 +160,9 @@ public final class DocumentSpecValidator {
                     "body page number start must be greater than zero");
         }
         validateText(layout.getHeaderText(), "/layout/headerText", false, state);
+        if (layout.getTableCaptionPosition() != null)
+            validateEnum(layout.getTableCaptionPosition(), CAPTION_POSITIONS, "/layout/tableCaptionPosition",
+                    "tableCaptionPosition must be ABOVE or BELOW", state);
         validateText(layout.getFooterText(), "/layout/footerText", false, state);
         if (!Arrays.asList("A4", "A3", "LETTER").contains(layout.getPaperSize())) {
             state.add("/layout/paperSize", "INVALID_ENUM", "paperSize must be A4, A3 or LETTER");
@@ -198,7 +228,8 @@ public final class DocumentSpecValidator {
             return;
         }
         validateText(section.getTitle(), path + "/title", true, state);
-        if (depth > limits.getMaxSectionDepth()) {
+        boolean customTenth = depth == 10 && state.customTenthHeading && limits.getMaxSectionDepth() == 9;
+        if (depth > limits.getMaxSectionDepth() && !customTenth) {
             state.add(path, "LIMIT_EXCEEDED", "section depth exceeds " + limits.getMaxSectionDepth());
             return;
         }
@@ -273,6 +304,7 @@ public final class DocumentSpecValidator {
                 continue;
             }
             validateText(range.getText(), rangePath + "/text", true, state);
+            if (range.getFootnote() != null) validateText(range.getFootnote(), rangePath + "/footnote", true, state);
             validateTextRangeStyle(range.getStyle(), rangePath + "/style", state);
         }
     }
@@ -280,6 +312,9 @@ public final class DocumentSpecValidator {
     /** 校验文本范围的字体、字号、颜色和文字效果。 */
     private void validateTextRangeStyle(TextRangeStyleSpec style, String path, ValidationState state) {
         if (style == null) return;
+        if (style.getStyleName() != null && !state.hasWordStyle(style.getStyleName(), Kind.CHARACTER)) {
+            state.add(path + "/styleName", "STYLE_NOT_ALLOWED", "expected a character style from the selected Word template");
+        }
         validateFontFamily(style.getFontFamily(), path + "/fontFamily", "fontFamily", state);
         validateFontFamily(style.getAsciiFontFamily(), path + "/asciiFontFamily", "asciiFontFamily", state);
         validateFontFamily(style.getFarEastFontFamily(), path + "/farEastFontFamily", "farEastFontFamily", state);
@@ -368,7 +403,8 @@ public final class DocumentSpecValidator {
                 }
             }
         }
-        if (hasText(table.getStyleName()) && !TABLE_STYLES.contains(table.getStyleName())) {
+        if (hasText(table.getStyleName()) && !TABLE_STYLES.contains(table.getStyleName())
+                && !state.hasWordStyle(table.getStyleName(), Kind.TABLE)) {
             state.add(path + "/styleName", "STYLE_NOT_ALLOWED", "table style is not allowed");
         }
         validateText(table.getCaption(), path + "/caption", false, state);
@@ -601,7 +637,7 @@ public final class DocumentSpecValidator {
     }
 
     private void validateParagraphStyle(String styleName, String path, ValidationState state) {
-        if (hasText(styleName) && !PARAGRAPH_STYLES.contains(styleName)) {
+        if (hasText(styleName) && !PARAGRAPH_STYLES.contains(styleName) && !state.hasWordStyle(styleName, Kind.PARAGRAPH)) {
             state.add(path, "STYLE_NOT_ALLOWED", "paragraph style is not allowed");
         }
     }
@@ -661,6 +697,16 @@ public final class DocumentSpecValidator {
     private static final class ValidationState {
 
         private final List<DocumentSpecViolation> violations = new ArrayList<>();
+        private WordStyleTemplate wordTemplate;
+        private boolean customTenthHeading;
+        private cn.bugstack.office.docx.style.ImportedWordTemplate importedTemplate;
+
+        private boolean hasWordStyle(String name, Kind kind) {
+            if (kind == Kind.PARAGRAPH && customTenthHeading && "Heading 10".equals(name)) return true;
+            if (importedTemplate != null) return importedTemplate.hasStyle(name, kind);
+            return wordTemplate != null && wordTemplate.hasStyle(name, kind);
+        }
+
         private int sectionCount;
         private int blockCount;
         private long totalTextLength;

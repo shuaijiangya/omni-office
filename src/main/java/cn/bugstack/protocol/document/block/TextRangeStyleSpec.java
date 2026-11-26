@@ -7,6 +7,12 @@ package cn.bugstack.protocol.document.block;
  */
 public final class TextRangeStyleSpec {
 
+    /** 来自当前 Word 样板的字符样式，可与显式局部格式一起使用。 */
+    private String styleName;
+
+    public String getStyleName() { return styleName; }
+    public void setStyleName(String value) { styleName = value; }
+
     /** 同时作用于所有文字的通用字体。 */
     private String fontFamily;
     /** ASCII 英文和数字字体。 */

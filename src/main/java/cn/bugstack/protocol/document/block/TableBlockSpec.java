@@ -14,7 +14,8 @@ public final class TableBlockSpec extends BlockSpec {
     private String styleName;
     private String caption;
     private boolean captionAutoNumbered = true;
-    private String captionPosition = "BELOW";
+    @com.fasterxml.jackson.annotation.JsonProperty("captionPosition")
+    private String captionPosition;
     private String alignment = "LEFT";
     private List<TableMergeSpec> merges = new ArrayList<>();
     private String fontColor;
@@ -69,8 +70,13 @@ public final class TableBlockSpec extends BlockSpec {
         this.captionAutoNumbered = captionAutoNumbered;
     }
 
+    @com.fasterxml.jackson.annotation.JsonIgnore
     public String getCaptionPosition() {
-        return captionPosition;
+        return captionPositionOr("BELOW");
+    }
+
+    public String captionPositionOr(String fallback) {
+        return captionPosition == null ? fallback : captionPosition;
     }
 
     public void setCaptionPosition(String captionPosition) {

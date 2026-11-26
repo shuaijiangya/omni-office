@@ -101,8 +101,7 @@ JAVA_HOME=/Library/Java/JavaVirtualMachines/jdk-11.0.17.jdk/Contents/Home \
 
 ## 对外 REST + MCP/Function Calling 闭环
 
-服务配置 `OMNI_OFFICE_OLLAMA_MODEL`（例如 `qwen3.5:2b`）后，提供以下入口。未配置结构化 AI
-客户端时，不公布这三个补全工具，HTTP 上传返回 `503`。
+Word 上传与报告样式导入可独立运行。配置结构化 AI 客户端（例如通过 `OMNI_OFFICE_OLLAMA_MODEL` 指定模型）后，服务另提供以下三个补全工具。
 
 1. 已认证调用方使用 `POST /v1/source-documents` 上传原始 Word 字节；`.docx` 请求使用
    `Content-Type: application/vnd.openxmlformats-officedocument.wordprocessingml.document`，

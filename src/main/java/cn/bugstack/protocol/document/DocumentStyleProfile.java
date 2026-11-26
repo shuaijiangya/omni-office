@@ -12,5 +12,12 @@ public enum DocumentStyleProfile {
     BUSINESS_BRIEF,
 
     /** GJB 438C 软件开发文档样式。 */
-    GJB_438C
+    GJB_438C,
+    WORD_NATIVE,
+    ASSESSMENT_WORD,
+    SRS, SDD, STD, STR, SUM, SDSR;
+
+    public boolean usesWordTemplate() {
+        return this != DEFAULT && this != BUSINESS_BRIEF && this != GJB_438C;
+    }
 }

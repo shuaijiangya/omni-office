@@ -4,6 +4,7 @@ import cn.bugstack.office.docx.style.DefaultStyleProfile;
 import cn.bugstack.office.docx.style.Gjb438cStyleProfile;
 import cn.bugstack.office.docx.style.BusinessBriefStyleProfile;
 import cn.bugstack.office.docx.style.StyleProfile;
+import cn.bugstack.office.docx.style.WordStyleTemplate;
 import cn.bugstack.office.docx.style.StyleRegistry;
 
 /**
@@ -22,7 +23,15 @@ public enum ReportStyleProfile implements StyleProfile {
     BUSINESS_BRIEF(BusinessBriefStyleProfile.standard()),
 
     /** GJB 438C 软件开发文档样式。 */
-    GJB_438C(Gjb438cStyleProfile.standard());
+    GJB_438C(Gjb438cStyleProfile.standard()),
+    WORD_NATIVE(WordStyleTemplate.WORD_NATIVE),
+    ASSESSMENT_WORD(WordStyleTemplate.ASSESSMENT_WORD),
+    SRS(WordStyleTemplate.SRS),
+    SDD(WordStyleTemplate.SDD),
+    STD(WordStyleTemplate.STD),
+    STR(WordStyleTemplate.STR),
+    SUM(WordStyleTemplate.SUM),
+    SDSR(WordStyleTemplate.SDSR);
 
     /** 实际创建样式注册表的内置画像。 */
     private final StyleProfile delegate;

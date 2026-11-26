@@ -21,8 +21,9 @@
 | `templateId` | 是 | 非空模板标识，如 `system-assessment`；用于标识模板，不会自动查找同名业务模板。 |
 | `version` | 是 | 非空模板版本，如 `"1.0"`；目前作为模板元信息，不做版本兼容性判断。 |
 | `title` | 是 | 非空报告名称，写入文档元数据；不会在目录和正文之间自动增加标题。 |
-| `styleProfile` | 否 | 文档样式，取 `DEFAULT`、`BUSINESS_BRIEF` 或 `GJB_438C`；省略时为 `DEFAULT`，大小写须一致。 |
-| `tableOfContentsDepth` | 否 | 目录深度，整数 `1`～`9`；省略则不配置目录。 |
+| `styleProfile` | 否 | 文档样式，支持 `SRS`、`SDD`、`STD`、`STR`、`SUM`、`SDSR`、`WORD_NATIVE`、`ASSESSMENT_WORD`、`DEFAULT`、`BUSINESS_BRIEF`、`GJB_438C`。省略时使用 `DEFAULT`。 |
+| `wordStyles` | 否 | 按用途指定所选 Word 样板的命名样式。选项来自 `GET /v1/document-specs/word-styles`。[样式定义](word-report-styles.md) |
+| `tableOfContentsDepth` | 否 | 目录深度为 1 至 9。评估 Word 样板默认 3 级，其他版式默认不生成目录。 |
 | `sections` | 是 | 非空章节数组，按数组顺序生成标题；展开重复项后最多 100 个标题。第一项为一级标题，后续层级不能跳级。 |
 
 ### `sections[]`：每个章节的参数

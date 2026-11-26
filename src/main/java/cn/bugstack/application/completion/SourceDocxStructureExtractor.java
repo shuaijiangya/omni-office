@@ -46,12 +46,8 @@ public final class SourceDocxStructureExtractor {
      * @return 文档结构快照
      */
     public DocumentStructureSnapshot extract(Path source) {
-        validateSource(source);
-        if (isLegacyDoc(source)) validateLegacyDoc(source);
-        else new SourceDocxPackageValidator().validate(source);
+        Document document = openValidated(source);
         try {
-            AsposeWordsLicenseLoader.applyConfiguredLicense();
-            Document document = new Document(source.toString());
             NodeCollection tableNodes = document.getChildNodes(NodeType.TABLE, true);
             List<SourceTableSnapshot> tables = new ArrayList<>();
             List<SourceParagraphSnapshot> paragraphs = new ArrayList<>();
@@ -111,6 +107,19 @@ public final class SourceDocxStructureExtractor {
                     tables, paragraphs);
         } catch (Exception e) {
             throw new IllegalArgumentException("failed to extract DOCX structure", e);
+        }
+    }
+
+    /** Load a Word upload only after checking its extension, container, and package policy. */
+    public Document openValidated(Path source) {
+        validateSource(source);
+        if (isLegacyDoc(source)) validateLegacyDoc(source);
+        else new SourceDocxPackageValidator().validate(source);
+        try {
+            AsposeWordsLicenseLoader.applyConfiguredLicense();
+            return new Document(source.toString());
+        } catch (Exception e) {
+            throw new IllegalArgumentException("cannot open source Word document", e);
         }
     }
 

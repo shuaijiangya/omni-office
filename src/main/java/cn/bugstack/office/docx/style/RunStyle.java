@@ -5,6 +5,12 @@ package cn.bugstack.office.docx.style;
  */
 public class RunStyle {
 
+    /** 来自当前 Word 样板的字符样式，可与显式局部格式一起使用。 */
+    private String styleName;
+
+    public String getStyleName() { return styleName; }
+    public void setStyleName(String value) { styleName = value; }
+
     /** 文本字体名称，同时应用于西文和东亚文字。 */
     private String fontFamily;
     /** ASCII 英文和数字字体；为空时继承 {@link #fontFamily}。 */
@@ -41,6 +47,7 @@ public class RunStyle {
      */
     public RunStyle copy() {
         RunStyle copy = new RunStyle();
+        copy.styleName = styleName;
         copy.fontFamily = fontFamily;
         copy.asciiFontFamily = asciiFontFamily;
         copy.farEastFontFamily = farEastFontFamily;

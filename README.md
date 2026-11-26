@@ -628,6 +628,8 @@ MVN_BIN=/absolute/path/to/mvn \
   ./scripts/run-mcp-http.sh
 ```
 
+Word 样式模板库支持浏览器直接访问 `/word-style-templates`，所有访问者共享导入及保存的模板。单独运行模板库可以省略 API Key、JWT 和 OIDC 配置。局域网部署设置 `OMNI_OFFICE_HOST=0.0.0.0`，将服务器的局域网地址和端口发给使用者即可。详见[Word 样式模板](docs/word-report-styles.md)。
+
 API Key 配置格式为 `key=tenant:principal`，多个凭证使用逗号分隔。JWT 必须包含 `tenant`、
 `sub`、`exp` 和 `scope` claims，可使用 `mcp:invoke`、`artifacts:read` 或 `*` scope：
 

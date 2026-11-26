@@ -323,7 +323,8 @@ public final class TenantApplicationRegistry implements AutoCloseable {
         Path root = tenantRoot(tenantId);
         FileDocumentTemplateCatalog catalog = new FileDocumentTemplateCatalog(root.resolve("templates"));
         ExternalDocumentToolApplication application = new ExternalDocumentToolApplication(
-                root, catalog, artifactStores.store(tenantId, root), artifactStores.retention(), aiClient);
+                root, catalog, artifactStores.store(tenantId, root), artifactStores.retention(), aiClient,
+                tenantRoot(McpHttpServer.PUBLIC_BROWSER.getTenantId()).resolve("word-style-templates"));
         registerClasspathTemplate(application, catalog,
                 "/document-template/1.0/example-assessment-template.json");
         registerClasspathTemplate(application, catalog,

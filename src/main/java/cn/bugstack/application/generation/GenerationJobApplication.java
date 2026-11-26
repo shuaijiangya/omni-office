@@ -276,7 +276,8 @@ public final class GenerationJobApplication implements AutoCloseable {
                 return existing.get();
             }
         }
-        validateExecutableRequest(normalized);
+        if (normalized.has("documentSpec")) tools.bindWordFormat(normalized.get("documentSpec"));
+        validateExecutableRequest(normalized, principalId);
         Instant now = clock.instant();
         GenerationJobRecord record = new GenerationJobRecord();
         record.setJobId(UUID.randomUUID().toString());
@@ -752,7 +753,7 @@ public final class GenerationJobApplication implements AutoCloseable {
         ObjectNode request = (ObjectNode) record.getRequest();
         if (record.getMode() == GenerationMode.DOCUMENT_SPEC
                 || request.path("approvedAiDraft").asBoolean(false)) {
-            tools.validateDocument(request.path("documentSpec"));
+            tools.validateDocument(request.path("documentSpec"), record.getPrincipalId());
             ObjectNode arguments = ((ObjectNode) request.path("documentSpec")).deepCopy();
             arguments.put("outputFormat", request.path("outputFormat").asText());
             transitionStage(record.getJobId(), GenerationStage.RENDERING, false);
@@ -957,12 +958,12 @@ public final class GenerationJobApplication implements AutoCloseable {
         return value;
     }
 
-    private void validateExecutableRequest(ObjectNode value) {
+    private void validateExecutableRequest(ObjectNode value, String principalId) {
         String webhookId = value.has("webhookId") ? value.path("webhookId").asText() : null;
         eventPublisher.validateWebhook(tenantId, webhookId);
         GenerationMode mode = GenerationMode.valueOf(value.path("mode").asText());
         if (mode == GenerationMode.DOCUMENT_SPEC) {
-            tools.validateDocument(value.path("documentSpec"));
+            tools.validateDocument(value.path("documentSpec"), principalId);
         } else if (mode == GenerationMode.TEMPLATE_DATA) {
             tools.validateTemplateData(value.path("templateId").asText(),
                     value.path("templateVersion").asText(), value.path("data"));

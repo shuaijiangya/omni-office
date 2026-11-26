@@ -89,6 +89,21 @@ class AsposeDocxRendererTest {
     }
 
     @Test
+    void keepsConsecutiveTablesSeparateAndReusesTheParagraphForTheCaption() throws Exception {
+        Path output = Files.createTempFile("adjacent-tables", ".docx");
+        DocxDocument.create().section()
+                .table().row("第一张表").end()
+                .table().row("第二张表").end()
+                .tableCaption("统计结果")
+                .end().save(output);
+
+        Document document = new Document(output.toString());
+        var tables = document.getFirstSection().getBody().getTables();
+        assertEquals(2, tables.getCount());
+        assertEquals("表 1 统计结果", tables.get(1).getNextSibling().getText().strip());
+    }
+
+    @Test
     void rendersDocxWithTextTableImageAndVisioPreview() throws Exception {
         Path dir = Files.createTempDirectory("docx-renderer");
 //        Path image = dir.resolve("image.png");

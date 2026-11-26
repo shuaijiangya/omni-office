@@ -31,12 +31,8 @@
       "pattern": ".*\\S.*"
     },
     "styleName": {
-      "type": "string",
-      "enum": [
-        "Normal", "Title", "Subtitle", "BodyText", "Caption", "ImageCaption", "CodeBlock",
-        "Heading1", "Heading2", "Heading3", "Heading4", "Heading5",
-        "Heading6", "Heading7", "Heading8", "Heading9"
-      ]
+      "type": "string", "minLength": 1, "maxLength": 200,
+      "description": "A supported semantic style or a paragraph style from the selected Word template."
     },
     "fontColor": {
       "type": "string",
@@ -59,7 +55,16 @@
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "styleProfile": { "enum": ["DEFAULT", "BUSINESS_BRIEF", "GJB_438C"] },
+        "styleProfile": { "enum": ["DEFAULT", "BUSINESS_BRIEF", "GJB_438C", "WORD_NATIVE", "ASSESSMENT_WORD", "SRS", "SDD", "STD", "STR", "SUM", "SDSR"] },
+        "styleTemplateId": { "type": "string", "description": "Tenant Word format template id returned by the template library." },
+        "formFormat": { "type": "object", "required": ["rules"], "additionalProperties": false, "properties": { "rules": { "type": "object" }, "regions": { "type": "array", "items": { "type": "object" } } } },
+        "styleTemplateBaseId": { "type": "string", "format": "uuid", "description": "Immutable tenant-local blank Word document referenced by a bound library template." },
+        "styleTemplateArtifactId": { "type": "string", "format": "uuid" },
+        "wordStyles": {
+          "type": "object",
+          "propertyNames": { "enum": ["title", "subtitle", "body", "table", "figure", "tableHeader", "tableBody", "figureCaption", "tableCaption", "tocTitle", "header", "footer", "heading1", "heading2", "heading3", "heading4", "heading5", "heading6", "heading7", "heading8", "heading9"] },
+          "additionalProperties": { "type": "string", "minLength": 1, "maxLength": 200 }
+        },
         "headingNumberingEnabled": { "type": "boolean" },
         "bodyTitleEnabled": {
           "type": "boolean",
@@ -69,6 +74,8 @@
         "headerText": { "type": ["string", "null"], "maxLength": 20000 },
         "footerText": { "type": ["string", "null"], "maxLength": 20000 },
         "pageNumberFooterEnabled": { "type": "boolean" },
+        "tableCaptionPosition": { "enum": ["ABOVE", "BELOW"] },
+        "captionChapterNumbering": { "type": "boolean" },
         "bodyPageNumberStart": { "type": "integer", "minimum": 1 }
         ,"paperSize": { "enum": ["A4", "A3", "LETTER"] }
         ,"orientation": { "enum": ["PORTRAIT", "LANDSCAPE"] }
@@ -158,6 +165,7 @@
       "required": ["text"],
       "properties": {
         "text": { "$ref": "#/$defs/nonBlankText" },
+        "footnote": { "$ref": "#/$defs/nonBlankText" },
         "style": { "$ref": "#/$defs/textRangeStyle" }
       }
     },
@@ -165,6 +173,7 @@
       "type": "object",
       "additionalProperties": false,
       "properties": {
+        "styleName": { "type": "string", "minLength": 1, "maxLength": 200 },
         "fontFamily": {
           "type": "string",
           "minLength": 1,
@@ -259,7 +268,7 @@
           "description": "Relative column-width weights. The table always fills the current page body width.",
           "items": { "type": "number", "exclusiveMinimum": 0 }
         },
-        "styleName": { "enum": ["TableNormal", "TableHeader", "TableCell"] },
+        "styleName": { "type": "string", "minLength": 1, "maxLength": 200 },
         "fontColor": { "$ref": "#/$defs/fontColor" },
         "headerTextStyle": { "$ref": "#/$defs/textRangeStyle" },
         "bodyTextStyle": { "$ref": "#/$defs/textRangeStyle" },

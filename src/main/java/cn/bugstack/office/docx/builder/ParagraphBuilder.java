@@ -122,6 +122,11 @@ public class ParagraphBuilder<P> {
         return this;
     }
 
+    public ParagraphBuilder<P> footnote(String text) {
+        paragraph.addInline(new cn.bugstack.office.docx.model.FootnoteInline(text));
+        return this;
+    }
+
     /**
      * 向段落追加题注引用。
      *

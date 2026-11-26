@@ -14,6 +14,11 @@ public class CaptionNode implements DocxBlock {
     /** 可被交叉引用的题注标识。 */
     private final String id;
     /** 题注段落样式名称。 */
+    private boolean autoNumbered = true;
+
+    public boolean isAutoNumbered() { return autoNumbered; }
+    public void setAutoNumbered(boolean value) { autoNumbered = value; }
+
     private String styleName = "Caption";
 
     /**

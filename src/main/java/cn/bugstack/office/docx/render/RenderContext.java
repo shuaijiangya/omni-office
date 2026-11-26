@@ -22,6 +22,7 @@ public class RenderContext {
     private final StyleRegistry styleRegistry;
     /** 当前图片题注序号。 */
     private int figureCaptionNumber;
+    private int captionChapter;
     /** 当前表格题注序号。 */
     private int tableCaptionNumber;
     /** 是否为 Heading1 至 Heading9 应用 Word 原生多级编号。 */
@@ -33,7 +34,7 @@ public class RenderContext {
     /** 当前连续列表对应的 Aspose 列表对象。 */
     private List activeList;
     /** 已写入文档的题注编号映射。 */
-    private final Map<String, Integer> captionNumbers = new HashMap<>();
+    private final Map<String, String> captionLabels = new HashMap<>();
 
     /**
      * 创建渲染上下文。
@@ -165,23 +166,30 @@ public class RenderContext {
         this.activeList = activeList;
     }
 
-    /**
-     * 记录题注编号。
-     *
-     * @param key 题注唯一键
-     * @param number 题注编号
-     */
-    public void rememberCaptionNumber(String key, int number) {
-        captionNumbers.put(key, number);
+    public void beginCaptionChapter() {
+        captionChapter++;
+        figureCaptionNumber = 0;
+        tableCaptionNumber = 0;
     }
 
-    /**
-     * 查找题注编号。
-     *
-     * @param key 题注唯一键
-     * @return 题注编号；不存在时返回 {@code null}
-     */
+    public String captionLabel(int number) {
+        return captionChapter == 0 ? Integer.toString(number) : captionChapter + "-" + number;
+    }
+
+    public void rememberCaptionLabel(String key, String label) {
+        captionLabels.put(key, label);
+    }
+
+    public void rememberCaptionNumber(String key, int number) {
+        rememberCaptionLabel(key, Integer.toString(number));
+    }
+
     public Integer findCaptionNumber(String key) {
-        return captionNumbers.get(key);
+        String label = findCaptionLabel(key);
+        return label == null ? null : Integer.valueOf(label.substring(label.lastIndexOf('-') + 1));
+    }
+
+    public String findCaptionLabel(String key) {
+        return captionLabels.get(key);
     }
 }

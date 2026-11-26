@@ -5,6 +5,8 @@ import cn.bugstack.export.definition.ReportLayout;
 import cn.bugstack.export.definition.ReportStyleProfile;
 import cn.bugstack.protocol.document.DocumentLayoutSpec;
 import cn.bugstack.protocol.document.DocumentSpec;
+import cn.bugstack.office.docx.style.StyleProfile;
+import cn.bugstack.office.docx.style.WordStyleTemplate;
 import cn.bugstack.protocol.document.DocumentStyleProfile;
 import cn.bugstack.office.docx.model.DocxPageOrientation;
 import cn.bugstack.office.docx.model.DocxPaperSize;
@@ -20,7 +22,7 @@ public final class DocumentSpecBlueprintFactory {
         }
         DocumentLayoutSpec source = spec.getLayout();
         ReportLayout.Builder layout = ReportLayout.builder()
-                .styleProfile(styleProfile(source.getStyleProfile()))
+                .styleProfile(styleProfile(source))
                 .headingNumberingEnabled(source.isHeadingNumberingEnabled())
                 .bodyTitle(source.isBodyTitleEnabled())
                 .pageNumberFooter(source.isPageNumberFooterEnabled())
@@ -34,6 +36,13 @@ public final class DocumentSpecBlueprintFactory {
         }
         if (hasText(source.getHeaderText())) {
             layout.header(source.getHeaderText());
+        } else if (source.getFormFormat() != null) {
+            for (var region : source.getFormFormat().path("regions")) {
+                if ("页眉".equals(region.path("area").asText()) && "整个区域".equals(region.path("scope").asText())) {
+                    layout.header(spec.getMetadata().getTitle());
+                    break;
+                }
+            }
         }
         if (hasText(source.getFooterText())) {
             layout.footer(source.getFooterText());
@@ -56,9 +65,23 @@ public final class DocumentSpecBlueprintFactory {
         return value != null && !value.trim().isEmpty();
     }
 
-    private ReportStyleProfile styleProfile(DocumentStyleProfile value) {
-        if (value == DocumentStyleProfile.GJB_438C) return ReportStyleProfile.GJB_438C;
-        if (value == DocumentStyleProfile.BUSINESS_BRIEF) return ReportStyleProfile.BUSINESS_BRIEF;
-        return ReportStyleProfile.DEFAULT;
+    private StyleProfile styleProfile(DocumentLayoutSpec layout) {
+        DocumentStyleProfile profile = layout.getStyleProfile();
+        if (profile.usesWordTemplate()) {
+            WordStyleTemplate base = WordStyleTemplate.valueOf(profile.name());
+            if (layout.getFormFormat() != null || layout.getResolvedStyleTemplate() != null || layout.getCaptionChapterNumbering() != null) {
+                var imported = layout.getResolvedStyleTemplate();
+                var selected = java.util.Map.copyOf(layout.getWordStyles());
+                com.fasterxml.jackson.databind.JsonNode format = layout.getFormFormat() == null ? null : layout.getFormFormat().deepCopy();
+                Boolean chapterNumbers = layout.getCaptionChapterNumbering();
+                return () -> {
+                    var registry = new cn.bugstack.office.docx.style.StyleRegistry(base, selected, imported, format);
+                    registry.setCaptionChapterNumbering(chapterNumbers);
+                    return registry;
+                };
+            }
+            return base.withStyles(layout.getWordStyles());
+        }
+        return ReportStyleProfile.valueOf(profile.name());
     }
 }
