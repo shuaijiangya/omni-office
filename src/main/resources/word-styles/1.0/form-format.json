@@ -1,0 +1,1212 @@
+{
+  "version": "2026-11-25",
+  "source": {
+    "project": "cs0901",
+    "page": "形式标准配置 / 文档格式配置",
+    "selectedCategory": "SRS"
+  },
+  "groups": {
+    "目录": [
+      "tocTitle",
+      "toc",
+      "tocEntry"
+    ],
+    "标题": [
+      "headings",
+      "heading1", "heading2", "heading3", "heading4", "heading5", "heading6", "heading7", "heading8", "heading9", "heading10"
+    ],
+    "正文": [
+      "body"
+    ],
+    "表格": [
+      "tableHeader",
+      "tableBody"
+    ],
+    "图": [
+      "figure"
+    ],
+    "题注": [
+      "tableCaption",
+      "figureCaption"
+    ],
+    "补充区域配置": [
+      "regions"
+    ]
+  },
+  "options": {
+    "eastAsia": [
+      "宋体", "微软雅黑", "黑体", "新宋体", "仿宋",
+      "楷体", "仿宋_GB2312", "楷体_GB2312", "华文宋体", "华文中宋",
+      "华文仿宋", "华文楷体", "华文细黑", "华文彩云", "华文琥珀",
+      "华文隶书", "华文行楷", "华文新魏", "方正舒体", "方正姚体",
+      "幼圆", "隶书", "等线体"
+    ],
+    "latin": [
+      "Times New Roman", "Arial", "Calibri", "Agency FB", "Algerian",
+      "Arial Black", "Arial Narrow", "Arial Rounded MT Bold", "Baskerville Old Face", "Bauhaus 93",
+      "Bell MT", "Berlin Sans FB", "Berlin Sans FB Demi", "Bernard MT Condensed", "Blackadder ITC",
+      "Bodoni MT", "Bodoni MT Black", "Bodoni MT Condensed", "Bodoni MT Poster Compressed", "Book Antiqua",
+      "Bookman Old Style", "Bookshelf Symbol 7", "Bradley Hand ITC", "Britannic Bold", "Broadway",
+      "Brush Script MT", "Californian FB", "Calisto MT", "Cambria", "Cambria Math",
+      "Candara", "Castellar", "Centaur", "Century", "Century Gothic",
+      "Century Schoolbook", "Chiller", "Colonna MT", "Comic Sans MS", "Consolas",
+      "Constantia", "Cooper Black", "Copperplate Gothic Bold", "Copperplate Gothic Light", "Corbel",
+      "Courier New", "Curlz MT", "Ebrima", "Edwardian Script ITC", "Elephant",
+      "Engravers MT", "Eras Bold ITC", "Eras Demi ITC", "Eras Light ITC", "Eras Medium ITC",
+      "Felix Titling", "Fixedsys", "Footlight MT Light", "Forte", "Franklin Gothic Book",
+      "Franklin Gothic Demi", "Franklin Gothic Demi Cond", "Franklin Gothic Heavy", "Franklin Gothic Medium", "Franklin Gothic Medium Cond",
+      "Freestyle Script", "French Script MT", "Gabriola", "Gadugi", "Garamond",
+      "Georgia", "Gigi", "Gill Sans MT", "Gill Sans MT Condensed", "Gill Sans MT Ext Condensed Bold",
+      "Gill Sans Ultra Bold", "Gill Sans Ultra Bold Condensed", "Gloucester MT Extra Condensed", "Goudy Old Style", "Goudy Stout",
+      "Haettenschweiler", "Harlow Solid Italic", "Harrington", "High Tower Text", "Impact",
+      "Imprint MT Shadow", "Informal Roman", "Javanese Text", "Jokerman", "Juice ITC",
+      "Kristen ITC", "Kunstler Script", "Leelawadee", "Leelawadee UI", "Lucida Bright",
+      "Lucida Calligraphy", "Lucida Console", "Lucida Fax", "Lucida Handwriting", "Lucida Sans",
+      "Lucida Sans Typewriter", "Lucida Sans Unicode", "Magneto", "Maiandra GD", "Malgun Gothic",
+      "Matura MT Script Capitals", "Microsoft Himalaya", "Microsoft JhengHei", "Microsoft JhengHei UI", "Microsoft New Tai Lue",
+      "Microsoft PhagsPa", "Microsoft Sans Serif", "Microsoft Tai Le", "Microsoft Uighur", "Microsoft YaHei",
+      "Microsoft YaHei UI", "Microsoft Yi Baiti", "MingLiU", "MingLiU-ExtB", "MingLiU_HKSCS",
+      "MingLiU_HKSCS-ExtB", "Mistral", "Modern No. 20", "Monotype Corsiva", "MS Gothic",
+      "MS Outlook", "MS PGothic", "MS Reference Sans Serif", "MS Reference Specialty", "MS UI Gothic",
+      "MT Extra", "MV Boli", "Myanmar Text", "Narkisim", "News Gothic MT",
+      "Niagara Engraved", "Niagara Solid", "NSimSun", "Nyala", "Palace Script MT",
+      "Palatino Linotype", "Papyrus", "Parchment", "Perpetua", "Perpetua Titling MT",
+      "Placard Condensed", "Playbill", "Poor Richard", "Pristina", "Rage Italic",
+      "Ravie", "Rockwell", "Rockwell Condensed", "Rockwell Extra Bold", "Script MT Bold",
+      "Segoe MDL2 Assets", "Segoe Print", "Segoe Script", "Segoe UI", "Segoe UI Emoji",
+      "Segoe UI Historic", "Segoe UI Symbol", "Showcard Gothic", "SimSun", "SimSun-ExtB",
+      "Sitka Banner", "Sitka Display", "Sitka Heading", "Sitka Small", "Sitka Subheading",
+      "Sitka Text", "Snap ITC", "Stencil", "Sylfaen", "Symbol",
+      "Tahoma", "Tempus Sans ITC", "Trebuchet MS", "Tw Cen MT", "Tw Cen MT Condensed",
+      "Tw Cen MT Condensed Extra Bold", "Verdana", "Viner Hand ITC", "Vivaldi", "Vladimir Script",
+      "Webdings", "Wide Latin", "Wingdings", "Wingdings 2", "Wingdings 3"
+    ],
+    "severity": [
+      "提示",
+      "警告",
+      "严重"
+    ],
+    "alignment": [
+      "居中对齐",
+      "两端对齐",
+      "左对齐",
+      "右对齐"
+    ],
+    "indentMode": [
+      "首行缩进",
+      "悬挂缩进",
+      "无"
+    ],
+    "lineSpacingMode": [
+      "单倍行距",
+      "1.5倍行距",
+      "多倍行距",
+      "固定值"
+    ],
+    "namedSizesPt": {
+      "初号": 42,
+      "小初": 36,
+      "一号": 26,
+      "小一": 24,
+      "二号": 22,
+      "小二": 18,
+      "三号": 16,
+      "小三": 15,
+      "四号": 14,
+      "小四": 12,
+      "五号": 10.5,
+      "小五": 9,
+      "六号": 7.5,
+      "小六": 6.5,
+      "七号": 5.5,
+      "八号": 5
+    },
+    "numericSizesPt": [
+      5,
+      5.5,
+      6,
+      6.5,
+      7,
+      7.5,
+      8,
+      9,
+      10,
+      10.5,
+      11,
+      12,
+      14,
+      16,
+      18,
+      20,
+      22,
+      24,
+      26,
+      28,
+      36,
+      48,
+      72
+    ],
+    "headingDepth": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10
+    ],
+    "tocDepth": [
+      1,
+      2,
+      3
+    ],
+    "tocPageNumberFormat": [
+      "阿拉伯数字", "大写罗马数字", "小写罗马数字"
+    ]
+  },
+  "supplementalRegions": {
+    "areas": [
+      "页眉",
+      "页脚",
+      "封面",
+      "目录标题",
+      "目录条目",
+      "各级标题",
+      "正文",
+      "表头文字",
+      "表格内文字",
+      "表注",
+      "图注"
+    ],
+    "scope": [
+      "整个区域",
+      "具名局部规则"
+    ],
+    "fields": {
+      "中文字体": "eastAsia",
+      "西文字体": "latin",
+      "字号": "sizePt",
+      "文字颜色": "color",
+      "加粗": "bold",
+      "斜体": "italic",
+      "对齐方式": "alignment",
+      "行距": "lineSpacing",
+      "段前间距（磅）": "spaceBeforePt",
+      "段后间距（磅）": "spaceAfterPt"
+    },
+    "lineSpacingModes": [
+      "多倍行距",
+      "固定值",
+      "最小值"
+    ]
+  },
+  "categories": {
+    "SRS": {
+      "name": "软件需求规格说明",
+      "rules": {
+        "tocTitle": {
+          "eastAsia": {"value": "宋体", "enabled": true, "severity": "警告"},
+          "bold": {"value": false, "enabled": true, "severity": "提示"},
+          "size": {"value": "三号", "enabled": true, "severity": "警告"},
+          "color": {"value": "#000000", "enabled": true, "severity": "提示"},
+          "alignment": {"value": "居中对齐", "enabled": true, "severity": "提示"}
+        },
+        "toc": {
+          "depth": {"value": 3, "enabled": true, "severity": "严重"},
+          "pageNumberFormat": {"value": "阿拉伯数字", "enabled": true, "severity": "提示"},
+          "pageNumberAlignment": {"value": "居中对齐", "enabled": true, "severity": "提示"}
+        },
+        "tocEntry": {
+          "eastAsia": {"value": "宋体", "enabled": true, "severity": "严重"},
+          "latin": {"value": "Times New Roman", "enabled": true, "severity": "提示"},
+          "size": {"value": "小四", "enabled": true, "severity": "警告"},
+          "bold": {"value": false, "enabled": true, "severity": "提示"},
+          "color": {"value": "#000000", "enabled": true, "severity": "提示"},
+          "alignment": {"value": "两端对齐", "enabled": true, "severity": "提示"},
+          "lineSpacing": {"value": {"mode": "1.5倍行距"}, "enabled": false, "severity": "提示"},
+          "spaceBeforePt": {"value": 0, "enabled": false, "severity": "提示"},
+          "spaceAfterPt": {"value": 0, "enabled": false, "severity": "提示"}
+        },
+        "headings": {
+          "depth": {"value": 4, "enabled": true, "severity": "警告"}
+        },
+        "heading1": {
+          "eastAsia": {"value": "黑体", "enabled": true, "severity": "严重"},
+          "latin": {"value": "Times New Roman", "enabled": true, "severity": "提示"},
+          "size": {"value": "小四", "enabled": true, "severity": "严重"},
+          "color": {"value": "#000000", "enabled": true, "severity": "警告"},
+          "bold": {"value": false, "enabled": true, "severity": "警告"},
+          "alignment": {"value": "左对齐", "enabled": true, "severity": "警告"},
+          "indent": {"value": {"mode": "无"}, "enabled": false, "severity": "提示"},
+          "lineSpacing": {"value": {"mode": "1.5倍行距"}, "enabled": true, "severity": "警告"},
+          "spaceBeforePt": {"value": 0, "enabled": false, "severity": "提示"},
+          "spaceAfterPt": {"value": 0, "enabled": false, "severity": "提示"}
+        },
+        "heading2": {
+          "eastAsia": {"value": "黑体", "enabled": true, "severity": "严重"},
+          "latin": {"value": "Times New Roman", "enabled": true, "severity": "警告"},
+          "size": {"value": "小四", "enabled": true, "severity": "严重"},
+          "color": {"value": "#000000", "enabled": true, "severity": "警告"},
+          "bold": {"value": false, "enabled": true, "severity": "警告"},
+          "alignment": {"value": "左对齐", "enabled": true, "severity": "警告"},
+          "indent": {"value": {"mode": "无"}, "enabled": false, "severity": "提示"},
+          "lineSpacing": {"value": {"mode": "1.5倍行距"}, "enabled": true, "severity": "警告"},
+          "spaceBeforePt": {"value": 0, "enabled": false, "severity": "提示"},
+          "spaceAfterPt": {"value": 0, "enabled": false, "severity": "提示"}
+        },
+        "heading3": {
+          "eastAsia": {"value": "黑体", "enabled": true, "severity": "严重"},
+          "latin": {"value": "Times New Roman", "enabled": true, "severity": "警告"},
+          "size": {"value": "小四", "enabled": true, "severity": "严重"},
+          "color": {"value": "#000000", "enabled": true, "severity": "警告"},
+          "bold": {"value": false, "enabled": true, "severity": "警告"},
+          "alignment": {"value": "左对齐", "enabled": true, "severity": "警告"},
+          "indent": {"value": {"mode": "无"}, "enabled": false, "severity": "提示"},
+          "lineSpacing": {"value": {"mode": "1.5倍行距"}, "enabled": true, "severity": "警告"},
+          "spaceBeforePt": {"value": 0, "enabled": false, "severity": "提示"},
+          "spaceAfterPt": {"value": 0, "enabled": false, "severity": "提示"}
+        },
+        "heading4": {
+          "eastAsia": {"value": "黑体", "enabled": true, "severity": "严重"},
+          "latin": {"value": "Times New Roman", "enabled": true, "severity": "警告"},
+          "size": {"value": "小四", "enabled": true, "severity": "警告"},
+          "color": {"value": "#000000", "enabled": true, "severity": "警告"},
+          "bold": {"value": false, "enabled": true, "severity": "警告"},
+          "alignment": {"value": "左对齐", "enabled": true, "severity": "警告"},
+          "indent": {"value": {"mode": "悬挂缩进", "chars": 5}, "enabled": false, "severity": "提示"},
+          "lineSpacing": {"value": {"mode": "1.5倍行距"}, "enabled": true, "severity": "警告"},
+          "spaceBeforePt": {"value": 8, "enabled": false, "severity": "提示"},
+          "spaceAfterPt": {"value": 8, "enabled": false, "severity": "提示"}
+        },
+        "body": {
+          "eastAsia": {"value": "宋体", "enabled": true, "severity": "严重"},
+          "latin": {"value": "Algerian", "enabled": true, "severity": "提示"},
+          "size": {"value": "小四", "enabled": true, "severity": "严重"},
+          "bold": {"value": false, "enabled": true, "severity": "警告"},
+          "color": {"value": "#000000", "enabled": true, "severity": "警告"},
+          "alignment": {"value": "两端对齐", "enabled": true, "severity": "警告"},
+          "indent": {"value": {"mode": "首行缩进", "chars": 2}, "enabled": true, "severity": "警告"},
+          "lineSpacing": {"value": {"mode": "1.5倍行距"}, "enabled": true, "severity": "警告"},
+          "spaceBeforePt": {"value": 8, "enabled": false, "severity": "提示"},
+          "spaceAfterPt": {"value": 8, "enabled": false, "severity": "提示"}
+        },
+        "tableHeader": {
+          "eastAsia": {"value": "黑体", "enabled": true, "severity": "警告"},
+          "latin": {"value": "Times New Roman", "enabled": true, "severity": "提示"},
+          "size": {"value": "五号", "enabled": true, "severity": "严重"},
+          "color": {"value": "#000000", "enabled": true, "severity": "警告"},
+          "bold": {"value": false, "enabled": true, "severity": "警告"},
+          "alignment": {"value": "居中对齐", "enabled": true, "severity": "提示"},
+          "indent": {"value": {"mode": "无"}, "enabled": false, "severity": "提示"},
+          "lineSpacing": {"value": {"mode": "单倍行距"}, "enabled": false, "severity": "提示"},
+          "spaceBeforePt": {"value": 0, "enabled": false, "severity": "提示"},
+          "spaceAfterPt": {"value": 10, "enabled": false, "severity": "提示"}
+        },
+        "tableBody": {
+          "eastAsia": {"value": "宋体", "enabled": true, "severity": "警告"},
+          "latin": {"value": "Times New Roman", "enabled": true, "severity": "警告"},
+          "size": {"value": "五号", "enabled": true, "severity": "警告"},
+          "color": {"value": "#000000", "enabled": true, "severity": "警告"},
+          "bold": {"value": false, "enabled": true, "severity": "警告"},
+          "alignment": {"value": "居中对齐", "enabled": true, "severity": "提示"},
+          "indent": {"value": {"mode": "无"}, "enabled": false, "severity": "提示"},
+          "lineSpacing": {"value": {"mode": "单倍行距"}, "enabled": false, "severity": "提示"},
+          "spaceBeforePt": {"value": 0, "enabled": false, "severity": "提示"},
+          "spaceAfterPt": {"value": 10, "enabled": false, "severity": "提示"}
+        },
+        "figure": {
+          "alignment": {"value": "居中对齐", "enabled": true, "severity": "警告"},
+          "indentChars": {"value": 0, "enabled": false, "severity": "提示"}
+        },
+        "tableCaption": {
+          "eastAsia": {"value": "黑体", "enabled": true, "severity": "警告"},
+          "latin": {"value": "Times New Roman", "enabled": false, "severity": "提示"},
+          "size": {"value": "五号", "enabled": true, "severity": "警告"},
+          "bold": {"value": false, "enabled": true, "severity": "警告"},
+          "color": {"value": "#000000", "enabled": true, "severity": "警告"},
+          "alignment": {"value": "居中对齐", "enabled": true, "severity": "警告"},
+          "indent": {"value": {"mode": "无"}, "enabled": false, "severity": "提示"},
+          "lineSpacing": {"value": {"mode": "1.5倍行距"}, "enabled": true, "severity": "警告"},
+          "spaceBeforePt": {"value": 0, "enabled": false, "severity": "提示"},
+          "spaceAfterPt": {"value": 0, "enabled": false, "severity": "提示"}
+        },
+        "figureCaption": {
+          "eastAsia": {"value": "黑体", "enabled": true, "severity": "警告"},
+          "latin": {"value": "Times New Roman", "enabled": false, "severity": "提示"},
+          "size": {"value": "五号", "enabled": true, "severity": "警告"},
+          "bold": {"value": false, "enabled": true, "severity": "警告"},
+          "color": {"value": "#000000", "enabled": true, "severity": "警告"},
+          "alignment": {"value": "居中对齐", "enabled": true, "severity": "警告"},
+          "indent": {"value": {"mode": "无"}, "enabled": false, "severity": "提示"},
+          "lineSpacing": {"value": {"mode": "1.5倍行距"}, "enabled": true, "severity": "提示"},
+          "spaceBeforePt": {"value": 0, "enabled": false, "severity": "提示"},
+          "spaceAfterPt": {"value": 0, "enabled": false, "severity": "提示"}
+        }
+      },
+      "regions": []
+    },
+    "SDD": {
+      "name": "软件设计说明",
+      "rules": {
+        "tocTitle": {
+          "eastAsia": {"value": "黑体", "enabled": true, "severity": "提示"},
+          "bold": {"value": true, "enabled": true, "severity": "提示"},
+          "size": {"value": "三号", "enabled": true, "severity": "提示"},
+          "color": {"value": "#000000", "enabled": true, "severity": "提示"},
+          "alignment": {"value": "居中", "enabled": true, "severity": "提示"}
+        },
+        "toc": {
+          "depth": {"value": "1-3级", "enabled": true, "severity": "提示"},
+          "pageNumberFormat": {"value": "阿拉伯数字", "enabled": true, "severity": "提示"},
+          "pageNumberAlignment": {"value": "左对齐", "enabled": true, "severity": "提示"}
+        },
+        "tocEntry": {
+          "eastAsia": {"value": "宋体", "enabled": true, "severity": "提示"},
+          "latin": {"value": "times new roman", "enabled": true, "severity": "提示"},
+          "size": {"value": "小一", "enabled": true, "severity": "提示"},
+          "bold": {"value": true, "enabled": true, "severity": "提示"},
+          "color": {"value": "#000000", "enabled": true, "severity": "提示"},
+          "alignment": {"value": "两端对齐", "enabled": true, "severity": "提示"},
+          "lineSpacing": {"value": {"multiple": 1.5}, "enabled": true, "severity": "提示"},
+          "spaceBeforePt": {"value": 0, "enabled": true, "severity": "提示"},
+          "spaceAfterPt": {"value": 0, "enabled": true, "severity": "提示"}
+        },
+        "headings": {
+          "depth": {"value": 4, "enabled": true, "severity": "提示"}
+        },
+        "heading1": {
+          "eastAsia": {"value": "黑体", "enabled": true, "severity": "提示"},
+          "latin": {"value": "Times New Roman", "enabled": true, "severity": "提示"},
+          "size": {"value": "三号", "enabled": true, "severity": "提示"},
+          "color": {"value": "#000000", "enabled": true, "severity": "提示"},
+          "bold": {"value": true, "enabled": true, "severity": "提示"},
+          "alignment": {"value": "两端对齐", "enabled": true, "severity": "提示"},
+          "indent": {"value": {"mode": "无"}, "enabled": true, "severity": "提示"},
+          "lineSpacing": {"value": {"mode": "1.5倍行距"}, "enabled": true, "severity": "提示"},
+          "spaceBeforePt": {"value": 12, "enabled": true, "severity": "提示"},
+          "spaceAfterPt": {"value": 0, "enabled": true, "severity": "提示"}
+        },
+        "heading2": {
+          "eastAsia": {"value": "黑体", "enabled": true, "severity": "提示"},
+          "latin": {"value": "Times New Roman", "enabled": true, "severity": "提示"},
+          "size": {"value": "四号", "enabled": true, "severity": "提示"},
+          "color": {"value": "#000000", "enabled": true, "severity": "提示"},
+          "bold": {"value": true, "enabled": true, "severity": "提示"},
+          "alignment": {"value": "两端对齐", "enabled": true, "severity": "提示"},
+          "indent": {"value": {"mode": "无"}, "enabled": true, "severity": "提示"},
+          "lineSpacing": {"value": {"mode": "1.5倍行距"}, "enabled": true, "severity": "提示"},
+          "spaceBeforePt": {"value": 12, "enabled": true, "severity": "提示"},
+          "spaceAfterPt": {"value": 0, "enabled": true, "severity": "提示"}
+        },
+        "heading3": {
+          "eastAsia": {"value": "黑体", "enabled": true, "severity": "提示"},
+          "latin": {"value": "Times New Roman", "enabled": true, "severity": "提示"},
+          "size": {"value": "小四", "enabled": true, "severity": "提示"},
+          "color": {"value": "#000000", "enabled": true, "severity": "提示"},
+          "bold": {"value": true, "enabled": true, "severity": "提示"},
+          "alignment": {"value": "两端对齐", "enabled": true, "severity": "提示"},
+          "indent": {"value": {"mode": "无"}, "enabled": true, "severity": "提示"},
+          "lineSpacing": {"value": {"mode": "1.5倍行距"}, "enabled": true, "severity": "提示"},
+          "spaceBeforePt": {"value": 12, "enabled": true, "severity": "提示"},
+          "spaceAfterPt": {"value": 0, "enabled": true, "severity": "提示"}
+        },
+        "heading4": {
+          "eastAsia": {"value": "黑体", "enabled": true, "severity": "提示"},
+          "latin": {"value": "Arial", "enabled": true, "severity": "提示"},
+          "size": {"value": "小四", "enabled": true, "severity": "提示"},
+          "color": {"value": "#000000", "enabled": true, "severity": "提示"},
+          "bold": {"value": true, "enabled": true, "severity": "提示"},
+          "alignment": {"value": "居中对齐", "enabled": true, "severity": "提示"},
+          "indent": {"value": {"mode": "悬挂缩进", "chars": 5}, "enabled": true, "severity": "提示"},
+          "lineSpacing": {"value": {"mode": "多倍行距", "multiple": 3}, "enabled": true, "severity": "提示"},
+          "spaceBeforePt": {"value": 8, "enabled": true, "severity": "提示"},
+          "spaceAfterPt": {"value": 8, "enabled": true, "severity": "提示"}
+        },
+        "body": {
+          "eastAsia": {"value": "宋体", "enabled": true, "severity": "提示"},
+          "latin": {"value": "Algerian", "enabled": true, "severity": "提示"},
+          "size": {"value": "三号", "enabled": true, "severity": "提示"},
+          "bold": {"value": false, "enabled": true, "severity": "提示"},
+          "color": {"value": "#000000", "enabled": true, "severity": "提示"},
+          "alignment": {"value": "居中对齐", "enabled": true, "severity": "提示"},
+          "indent": {"value": {"mode": "悬挂缩进", "chars": 5}, "enabled": true, "severity": "提示"},
+          "lineSpacing": {"value": {"multiple": 1.5}, "enabled": true, "severity": "提示"},
+          "spaceBeforePt": {"value": 8, "enabled": true, "severity": "提示"},
+          "spaceAfterPt": {"value": 8, "enabled": true, "severity": "提示"}
+        },
+        "tableHeader": {
+          "eastAsia": {"value": "楷体", "enabled": true, "severity": "提示"},
+          "latin": {"value": "Arial", "enabled": true, "severity": "提示"},
+          "size": {"value": "五号", "enabled": true, "severity": "提示"},
+          "color": {"value": "#000000", "enabled": true, "severity": "提示"},
+          "bold": {"value": true, "enabled": true, "severity": "提示"},
+          "alignment": {"value": "居中对齐", "enabled": true, "severity": "提示"},
+          "indent": {"value": {"mode": "无"}, "enabled": true, "severity": "提示"},
+          "lineSpacing": {"value": {"mode": "单倍行距"}, "enabled": true, "severity": "提示"},
+          "spaceBeforePt": {"value": 0, "enabled": true, "severity": "提示"},
+          "spaceAfterPt": {"value": 10, "enabled": true, "severity": "提示"}
+        },
+        "tableBody": {
+          "eastAsia": {"value": "宋体", "enabled": true, "severity": "提示"},
+          "latin": {"value": "Times New Roman", "enabled": true, "severity": "提示"},
+          "size": {"value": "小四", "enabled": true, "severity": "提示"},
+          "color": {"value": "#000000", "enabled": true, "severity": "提示"},
+          "bold": {"value": true, "enabled": true, "severity": "提示"},
+          "alignment": {"value": "左对齐", "enabled": true, "severity": "提示"},
+          "indent": {"value": {"mode": "无"}, "enabled": true, "severity": "提示"},
+          "lineSpacing": {"value": {"mode": "单倍行距"}, "enabled": true, "severity": "提示"},
+          "spaceBeforePt": {"value": 0, "enabled": true, "severity": "提示"},
+          "spaceAfterPt": {"value": 10, "enabled": true, "severity": "提示"}
+        },
+        "figure": {
+          "alignment": {"value": "居中", "enabled": true, "severity": "提示"},
+          "indentChars": {"value": 0, "enabled": true, "severity": "提示"}
+        },
+        "tableCaption": {
+          "eastAsia": {"value": "黑体", "enabled": true, "severity": "提示"},
+          "latin": {"value": "Times New Roman", "enabled": true, "severity": "提示"},
+          "size": {"value": "五号", "enabled": true, "severity": "提示"},
+          "bold": {"value": false, "enabled": true, "severity": "提示"},
+          "color": {"value": "#000000", "enabled": true, "severity": "提示"},
+          "alignment": {"value": "居中对齐", "enabled": true, "severity": "提示"},
+          "indent": {"value": {"mode": "无"}, "enabled": true, "severity": "提示"},
+          "lineSpacing": {"value": {"mode": "1.5倍行距"}, "enabled": true, "severity": "提示"},
+          "spaceBeforePt": {"value": 0, "enabled": true, "severity": "提示"},
+          "spaceAfterPt": {"value": 0, "enabled": true, "severity": "提示"}
+        },
+        "figureCaption": {
+          "eastAsia": {"value": "黑体", "enabled": true, "severity": "提示"},
+          "latin": {"value": "Times New Roman", "enabled": true, "severity": "提示"},
+          "size": {"value": "五号", "enabled": true, "severity": "提示"},
+          "bold": {"value": false, "enabled": true, "severity": "提示"},
+          "color": {"value": "#000000", "enabled": true, "severity": "提示"},
+          "alignment": {"value": "居中对齐", "enabled": true, "severity": "提示"},
+          "indent": {"value": {"mode": "无"}, "enabled": true, "severity": "提示"},
+          "lineSpacing": {"value": {"mode": "1.5倍行距"}, "enabled": true, "severity": "提示"},
+          "spaceBeforePt": {"value": 0, "enabled": true, "severity": "提示"},
+          "spaceAfterPt": {"value": 0, "enabled": true, "severity": "提示"}
+        }
+      },
+      "regions": []
+    },
+    "STD": {
+      "name": "软件测试说明",
+      "rules": {
+        "tocTitle": {
+          "eastAsia": {"value": "黑体", "enabled": true, "severity": "提示"},
+          "bold": {"value": true, "enabled": true, "severity": "提示"},
+          "size": {"value": "三号", "enabled": true, "severity": "提示"},
+          "color": {"value": "#000000", "enabled": true, "severity": "提示"},
+          "alignment": {"value": "居中", "enabled": true, "severity": "提示"}
+        },
+        "toc": {
+          "depth": {"value": "1-3级", "enabled": true, "severity": "提示"},
+          "pageNumberFormat": {"value": "阿拉伯数字", "enabled": true, "severity": "提示"},
+          "pageNumberAlignment": {"value": "左对齐", "enabled": true, "severity": "提示"}
+        },
+        "tocEntry": {
+          "eastAsia": {"value": "宋体", "enabled": true, "severity": "提示"},
+          "latin": {"value": "times new roman", "enabled": true, "severity": "提示"},
+          "size": {"value": "小一", "enabled": true, "severity": "提示"},
+          "bold": {"value": true, "enabled": true, "severity": "提示"},
+          "color": {"value": "#000000", "enabled": true, "severity": "提示"},
+          "alignment": {"value": "两端对齐", "enabled": true, "severity": "提示"},
+          "lineSpacing": {"value": {"mode": "单倍行距"}, "enabled": true, "severity": "提示"},
+          "spaceBeforePt": {"value": 0, "enabled": true, "severity": "提示"},
+          "spaceAfterPt": {"value": 0, "enabled": true, "severity": "提示"}
+        },
+        "headings": {
+          "depth": {"value": 4, "enabled": true, "severity": "提示"}
+        },
+        "heading1": {
+          "eastAsia": {"value": "黑体", "enabled": true, "severity": "提示"},
+          "latin": {"value": "Times New Roman", "enabled": true, "severity": "提示"},
+          "size": {"value": "三号", "enabled": true, "severity": "提示"},
+          "color": {"value": "#000000", "enabled": true, "severity": "提示"},
+          "bold": {"value": true, "enabled": true, "severity": "提示"},
+          "alignment": {"value": "居中", "enabled": true, "severity": "提示"},
+          "indent": {"value": {"mode": "无"}, "enabled": true, "severity": "提示"},
+          "lineSpacing": {"value": {"mode": "1.5倍行距"}, "enabled": true, "severity": "提示"},
+          "spaceBeforePt": {"value": 12, "enabled": true, "severity": "提示"},
+          "spaceAfterPt": {"value": 0, "enabled": true, "severity": "提示"}
+        },
+        "heading2": {
+          "eastAsia": {"value": "黑体", "enabled": true, "severity": "提示"},
+          "latin": {"value": "Times New Roman", "enabled": true, "severity": "提示"},
+          "size": {"value": "三号", "enabled": true, "severity": "提示"},
+          "color": {"value": "#000000", "enabled": true, "severity": "提示"},
+          "bold": {"value": true, "enabled": true, "severity": "提示"},
+          "alignment": {"value": "居中", "enabled": true, "severity": "提示"},
+          "indent": {"value": {"mode": "无"}, "enabled": true, "severity": "提示"},
+          "lineSpacing": {"value": {"mode": "1.5倍行距"}, "enabled": true, "severity": "提示"},
+          "spaceBeforePt": {"value": 12, "enabled": true, "severity": "提示"},
+          "spaceAfterPt": {"value": 0, "enabled": true, "severity": "提示"}
+        },
+        "heading3": {
+          "eastAsia": {"value": "黑体", "enabled": true, "severity": "提示"},
+          "latin": {"value": "Times New Roman", "enabled": true, "severity": "提示"},
+          "size": {"value": "三号", "enabled": true, "severity": "提示"},
+          "color": {"value": "#000000", "enabled": true, "severity": "提示"},
+          "bold": {"value": true, "enabled": true, "severity": "提示"},
+          "alignment": {"value": "居中", "enabled": true, "severity": "提示"},
+          "indent": {"value": {"mode": "无"}, "enabled": true, "severity": "提示"},
+          "lineSpacing": {"value": {"mode": "1.5倍行距"}, "enabled": true, "severity": "提示"},
+          "spaceBeforePt": {"value": 12, "enabled": true, "severity": "提示"},
+          "spaceAfterPt": {"value": 0, "enabled": true, "severity": "提示"}
+        },
+        "heading4": {
+          "eastAsia": {"value": "黑体", "enabled": true, "severity": "提示"},
+          "latin": {"value": "Arial", "enabled": true, "severity": "提示"},
+          "size": {"value": "小四", "enabled": true, "severity": "提示"},
+          "color": {"value": "#000000", "enabled": true, "severity": "提示"},
+          "bold": {"value": true, "enabled": true, "severity": "提示"},
+          "alignment": {"value": "居中对齐", "enabled": true, "severity": "提示"},
+          "indent": {"value": {"mode": "悬挂缩进", "chars": 5}, "enabled": true, "severity": "提示"},
+          "lineSpacing": {"value": {"mode": "多倍行距", "multiple": 3}, "enabled": true, "severity": "提示"},
+          "spaceBeforePt": {"value": 8, "enabled": true, "severity": "提示"},
+          "spaceAfterPt": {"value": 8, "enabled": true, "severity": "提示"}
+        },
+        "body": {
+          "eastAsia": {"value": "宋体", "enabled": true, "severity": "提示"},
+          "latin": {"value": "Algerian", "enabled": true, "severity": "提示"},
+          "size": {"value": "三号", "enabled": true, "severity": "提示"},
+          "bold": {"value": false, "enabled": true, "severity": "提示"},
+          "color": {"value": "#000000", "enabled": true, "severity": "提示"},
+          "alignment": {"value": "居中对齐", "enabled": true, "severity": "提示"},
+          "indent": {"value": {"mode": "悬挂缩进", "chars": 5}, "enabled": true, "severity": "提示"},
+          "lineSpacing": {"value": {"multiple": 20.0}, "enabled": true, "severity": "提示"},
+          "spaceBeforePt": {"value": 8, "enabled": true, "severity": "提示"},
+          "spaceAfterPt": {"value": 8, "enabled": true, "severity": "提示"}
+        },
+        "tableHeader": {
+          "eastAsia": {"value": "楷体", "enabled": true, "severity": "提示"},
+          "latin": {"value": "Arial", "enabled": true, "severity": "提示"},
+          "size": {"value": "五号", "enabled": true, "severity": "提示"},
+          "color": {"value": "#000000", "enabled": true, "severity": "提示"},
+          "bold": {"value": true, "enabled": true, "severity": "提示"},
+          "alignment": {"value": "居中对齐", "enabled": true, "severity": "提示"},
+          "indent": {"value": {"mode": "无"}, "enabled": true, "severity": "提示"},
+          "lineSpacing": {"value": {"mode": "单倍行距"}, "enabled": true, "severity": "提示"},
+          "spaceBeforePt": {"value": 0, "enabled": true, "severity": "提示"},
+          "spaceAfterPt": {"value": 10, "enabled": true, "severity": "提示"}
+        },
+        "tableBody": {
+          "eastAsia": {"value": "宋体", "enabled": true, "severity": "提示"},
+          "latin": {"value": "Times New Roman", "enabled": true, "severity": "提示"},
+          "size": {"value": "小四", "enabled": true, "severity": "提示"},
+          "color": {"value": "#000000", "enabled": true, "severity": "提示"},
+          "bold": {"value": true, "enabled": true, "severity": "提示"},
+          "alignment": {"value": "左对齐", "enabled": true, "severity": "提示"},
+          "indent": {"value": {"mode": "无"}, "enabled": true, "severity": "提示"},
+          "lineSpacing": {"value": {"mode": "单倍行距"}, "enabled": true, "severity": "提示"},
+          "spaceBeforePt": {"value": 0, "enabled": true, "severity": "提示"},
+          "spaceAfterPt": {"value": 10, "enabled": true, "severity": "提示"}
+        },
+        "figure": {
+          "alignment": {"value": "居中", "enabled": true, "severity": "提示"},
+          "indentChars": {"value": 0, "enabled": true, "severity": "提示"}
+        },
+        "tableCaption": {
+          "eastAsia": {"value": "黑体", "enabled": true, "severity": "提示"},
+          "latin": {"value": "Times New Roman", "enabled": true, "severity": "提示"},
+          "size": {"value": "五号", "enabled": true, "severity": "提示"},
+          "bold": {"value": false, "enabled": true, "severity": "提示"},
+          "color": {"value": "#000000", "enabled": true, "severity": "提示"},
+          "alignment": {"value": "居中对齐", "enabled": true, "severity": "提示"},
+          "indent": {"value": {"mode": "无"}, "enabled": true, "severity": "提示"},
+          "lineSpacing": {"value": {"mode": "1.5倍行距"}, "enabled": true, "severity": "提示"},
+          "spaceBeforePt": {"value": 0, "enabled": true, "severity": "提示"},
+          "spaceAfterPt": {"value": 0, "enabled": true, "severity": "提示"}
+        },
+        "figureCaption": {
+          "eastAsia": {"value": "黑体", "enabled": true, "severity": "提示"},
+          "latin": {"value": "Times New Roman", "enabled": true, "severity": "提示"},
+          "size": {"value": "五号", "enabled": true, "severity": "提示"},
+          "bold": {"value": false, "enabled": true, "severity": "提示"},
+          "color": {"value": "#000000", "enabled": true, "severity": "提示"},
+          "alignment": {"value": "居中对齐", "enabled": true, "severity": "提示"},
+          "indent": {"value": {"mode": "无"}, "enabled": true, "severity": "提示"},
+          "lineSpacing": {"value": {"mode": "1.5倍行距"}, "enabled": true, "severity": "提示"},
+          "spaceBeforePt": {"value": 0, "enabled": true, "severity": "提示"},
+          "spaceAfterPt": {"value": 0, "enabled": true, "severity": "提示"}
+        }
+      },
+      "regions": []
+    },
+    "STR": {
+      "name": "软件测试报告",
+      "rules": {
+        "tocTitle": {
+          "eastAsia": {"value": "黑体", "enabled": true, "severity": "提示"},
+          "bold": {"value": true, "enabled": true, "severity": "提示"},
+          "size": {"value": "三号", "enabled": true, "severity": "提示"},
+          "color": {"value": "#000000", "enabled": true, "severity": "提示"},
+          "alignment": {"value": "居中", "enabled": true, "severity": "提示"}
+        },
+        "toc": {
+          "depth": {"value": "1-3级", "enabled": true, "severity": "提示"},
+          "pageNumberFormat": {"value": "阿拉伯数字", "enabled": true, "severity": "提示"},
+          "pageNumberAlignment": {"value": "左对齐", "enabled": true, "severity": "提示"}
+        },
+        "tocEntry": {
+          "eastAsia": {"value": "宋体", "enabled": true, "severity": "提示"},
+          "latin": {"value": "times new roman", "enabled": true, "severity": "提示"},
+          "size": {"value": "小一", "enabled": true, "severity": "提示"},
+          "bold": {"value": true, "enabled": true, "severity": "提示"},
+          "color": {"value": "#000000", "enabled": true, "severity": "提示"},
+          "alignment": {"value": "两端对齐", "enabled": true, "severity": "提示"},
+          "lineSpacing": {"value": {"mode": "单倍行距"}, "enabled": true, "severity": "提示"},
+          "spaceBeforePt": {"value": 0, "enabled": true, "severity": "提示"},
+          "spaceAfterPt": {"value": 0, "enabled": true, "severity": "提示"}
+        },
+        "headings": {
+          "depth": {"value": 4, "enabled": true, "severity": "提示"}
+        },
+        "heading1": {
+          "eastAsia": {"value": "黑体", "enabled": true, "severity": "提示"},
+          "latin": {"value": "Times New Roman", "enabled": true, "severity": "提示"},
+          "size": {"value": "三号", "enabled": true, "severity": "提示"},
+          "color": {"value": "#000000", "enabled": true, "severity": "提示"},
+          "bold": {"value": true, "enabled": true, "severity": "提示"},
+          "alignment": {"value": "居中", "enabled": true, "severity": "提示"},
+          "indent": {"value": {"mode": "无"}, "enabled": true, "severity": "提示"},
+          "lineSpacing": {"value": {"mode": "1.5倍行距"}, "enabled": true, "severity": "提示"},
+          "spaceBeforePt": {"value": 12, "enabled": true, "severity": "提示"},
+          "spaceAfterPt": {"value": 0, "enabled": true, "severity": "提示"}
+        },
+        "heading2": {
+          "eastAsia": {"value": "黑体", "enabled": true, "severity": "提示"},
+          "latin": {"value": "Times New Roman", "enabled": true, "severity": "提示"},
+          "size": {"value": "三号", "enabled": true, "severity": "提示"},
+          "color": {"value": "#000000", "enabled": true, "severity": "提示"},
+          "bold": {"value": true, "enabled": true, "severity": "提示"},
+          "alignment": {"value": "居中", "enabled": true, "severity": "提示"},
+          "indent": {"value": {"mode": "无"}, "enabled": true, "severity": "提示"},
+          "lineSpacing": {"value": {"mode": "1.5倍行距"}, "enabled": true, "severity": "提示"},
+          "spaceBeforePt": {"value": 12, "enabled": true, "severity": "提示"},
+          "spaceAfterPt": {"value": 0, "enabled": true, "severity": "提示"}
+        },
+        "heading3": {
+          "eastAsia": {"value": "黑体", "enabled": true, "severity": "提示"},
+          "latin": {"value": "Times New Roman", "enabled": true, "severity": "提示"},
+          "size": {"value": "三号", "enabled": true, "severity": "提示"},
+          "color": {"value": "#000000", "enabled": true, "severity": "提示"},
+          "bold": {"value": true, "enabled": true, "severity": "提示"},
+          "alignment": {"value": "居中", "enabled": true, "severity": "提示"},
+          "indent": {"value": {"mode": "无"}, "enabled": true, "severity": "提示"},
+          "lineSpacing": {"value": {"mode": "1.5倍行距"}, "enabled": true, "severity": "提示"},
+          "spaceBeforePt": {"value": 12, "enabled": true, "severity": "提示"},
+          "spaceAfterPt": {"value": 0, "enabled": true, "severity": "提示"}
+        },
+        "heading4": {
+          "eastAsia": {"value": "黑体", "enabled": true, "severity": "提示"},
+          "latin": {"value": "Arial", "enabled": true, "severity": "提示"},
+          "size": {"value": "小四", "enabled": true, "severity": "提示"},
+          "color": {"value": "#000000", "enabled": true, "severity": "提示"},
+          "bold": {"value": true, "enabled": true, "severity": "提示"},
+          "alignment": {"value": "居中对齐", "enabled": true, "severity": "提示"},
+          "indent": {"value": {"mode": "悬挂缩进", "chars": 5}, "enabled": true, "severity": "提示"},
+          "lineSpacing": {"value": {"mode": "多倍行距", "multiple": 3}, "enabled": true, "severity": "提示"},
+          "spaceBeforePt": {"value": 8, "enabled": true, "severity": "提示"},
+          "spaceAfterPt": {"value": 8, "enabled": true, "severity": "提示"}
+        },
+        "body": {
+          "eastAsia": {"value": "宋体", "enabled": true, "severity": "提示"},
+          "latin": {"value": "Algerian", "enabled": true, "severity": "提示"},
+          "size": {"value": "三号", "enabled": true, "severity": "提示"},
+          "bold": {"value": false, "enabled": true, "severity": "提示"},
+          "color": {"value": "#000000", "enabled": true, "severity": "提示"},
+          "alignment": {"value": "居中对齐", "enabled": true, "severity": "提示"},
+          "indent": {"value": {"mode": "悬挂缩进", "chars": 5}, "enabled": true, "severity": "提示"},
+          "lineSpacing": {"value": {"multiple": 20.0}, "enabled": true, "severity": "提示"},
+          "spaceBeforePt": {"value": 8, "enabled": true, "severity": "提示"},
+          "spaceAfterPt": {"value": 8, "enabled": true, "severity": "提示"}
+        },
+        "tableHeader": {
+          "eastAsia": {"value": "楷体", "enabled": true, "severity": "提示"},
+          "latin": {"value": "Arial", "enabled": true, "severity": "提示"},
+          "size": {"value": "五号", "enabled": true, "severity": "提示"},
+          "color": {"value": "#000000", "enabled": true, "severity": "提示"},
+          "bold": {"value": true, "enabled": true, "severity": "提示"},
+          "alignment": {"value": "居中对齐", "enabled": true, "severity": "提示"},
+          "indent": {"value": {"mode": "无"}, "enabled": true, "severity": "提示"},
+          "lineSpacing": {"value": {"mode": "单倍行距"}, "enabled": true, "severity": "提示"},
+          "spaceBeforePt": {"value": 0, "enabled": true, "severity": "提示"},
+          "spaceAfterPt": {"value": 10, "enabled": true, "severity": "提示"}
+        },
+        "tableBody": {
+          "eastAsia": {"value": "宋体", "enabled": true, "severity": "提示"},
+          "latin": {"value": "Times New Roman", "enabled": true, "severity": "提示"},
+          "size": {"value": "小四", "enabled": true, "severity": "提示"},
+          "color": {"value": "#000000", "enabled": true, "severity": "提示"},
+          "bold": {"value": true, "enabled": true, "severity": "提示"},
+          "alignment": {"value": "左对齐", "enabled": true, "severity": "提示"},
+          "indent": {"value": {"mode": "无"}, "enabled": true, "severity": "提示"},
+          "lineSpacing": {"value": {"mode": "单倍行距"}, "enabled": true, "severity": "提示"},
+          "spaceBeforePt": {"value": 0, "enabled": true, "severity": "提示"},
+          "spaceAfterPt": {"value": 10, "enabled": true, "severity": "提示"}
+        },
+        "figure": {
+          "alignment": {"value": "居中", "enabled": true, "severity": "提示"},
+          "indentChars": {"value": 0, "enabled": true, "severity": "提示"}
+        },
+        "tableCaption": {
+          "eastAsia": {"value": "黑体", "enabled": true, "severity": "提示"},
+          "latin": {"value": "Times New Roman", "enabled": true, "severity": "提示"},
+          "size": {"value": "五号", "enabled": true, "severity": "提示"},
+          "bold": {"value": false, "enabled": true, "severity": "提示"},
+          "color": {"value": "#000000", "enabled": true, "severity": "提示"},
+          "alignment": {"value": "居中对齐", "enabled": true, "severity": "提示"},
+          "indent": {"value": {"mode": "无"}, "enabled": true, "severity": "提示"},
+          "lineSpacing": {"value": {"mode": "1.5倍行距"}, "enabled": true, "severity": "提示"},
+          "spaceBeforePt": {"value": 0, "enabled": true, "severity": "提示"},
+          "spaceAfterPt": {"value": 0, "enabled": true, "severity": "提示"}
+        },
+        "figureCaption": {
+          "eastAsia": {"value": "黑体", "enabled": true, "severity": "提示"},
+          "latin": {"value": "Times New Roman", "enabled": true, "severity": "提示"},
+          "size": {"value": "五号", "enabled": true, "severity": "提示"},
+          "bold": {"value": false, "enabled": true, "severity": "提示"},
+          "color": {"value": "#000000", "enabled": true, "severity": "提示"},
+          "alignment": {"value": "居中对齐", "enabled": true, "severity": "提示"},
+          "indent": {"value": {"mode": "无"}, "enabled": true, "severity": "提示"},
+          "lineSpacing": {"value": {"mode": "1.5倍行距"}, "enabled": true, "severity": "提示"},
+          "spaceBeforePt": {"value": 0, "enabled": true, "severity": "提示"},
+          "spaceAfterPt": {"value": 0, "enabled": true, "severity": "提示"}
+        }
+      },
+      "regions": []
+    },
+    "SUM": {
+      "name": "软件用户手册",
+      "rules": {
+        "tocTitle": {
+          "eastAsia": {"value": "黑体", "enabled": true, "severity": "提示"},
+          "bold": {"value": true, "enabled": true, "severity": "提示"},
+          "size": {"value": "三号", "enabled": true, "severity": "提示"},
+          "color": {"value": "#000000", "enabled": true, "severity": "提示"},
+          "alignment": {"value": "居中", "enabled": true, "severity": "提示"}
+        },
+        "toc": {
+          "depth": {"value": "1-3级", "enabled": true, "severity": "提示"},
+          "pageNumberFormat": {"value": "阿拉伯数字", "enabled": true, "severity": "提示"},
+          "pageNumberAlignment": {"value": "左对齐", "enabled": true, "severity": "提示"}
+        },
+        "tocEntry": {
+          "eastAsia": {"value": "宋体", "enabled": true, "severity": "提示"},
+          "latin": {"value": "times new roman", "enabled": true, "severity": "提示"},
+          "size": {"value": "小一", "enabled": true, "severity": "提示"},
+          "bold": {"value": true, "enabled": true, "severity": "提示"},
+          "color": {"value": "#000000", "enabled": true, "severity": "提示"},
+          "alignment": {"value": "两端对齐", "enabled": true, "severity": "提示"},
+          "lineSpacing": {"value": {"mode": "单倍行距"}, "enabled": true, "severity": "提示"},
+          "spaceBeforePt": {"value": 0, "enabled": true, "severity": "提示"},
+          "spaceAfterPt": {"value": 0, "enabled": true, "severity": "提示"}
+        },
+        "headings": {
+          "depth": {"value": 4, "enabled": true, "severity": "提示"}
+        },
+        "heading1": {
+          "eastAsia": {"value": "黑体", "enabled": true, "severity": "提示"},
+          "latin": {"value": "Times New Roman", "enabled": true, "severity": "提示"},
+          "size": {"value": "三号", "enabled": true, "severity": "提示"},
+          "color": {"value": "#000000", "enabled": true, "severity": "提示"},
+          "bold": {"value": true, "enabled": true, "severity": "提示"},
+          "alignment": {"value": "居中", "enabled": true, "severity": "提示"},
+          "indent": {"value": {"mode": "无"}, "enabled": true, "severity": "提示"},
+          "lineSpacing": {"value": {"mode": "1.5倍行距"}, "enabled": true, "severity": "提示"},
+          "spaceBeforePt": {"value": 12, "enabled": true, "severity": "提示"},
+          "spaceAfterPt": {"value": 0, "enabled": true, "severity": "提示"}
+        },
+        "heading2": {
+          "eastAsia": {"value": "黑体", "enabled": true, "severity": "提示"},
+          "latin": {"value": "Times New Roman", "enabled": true, "severity": "提示"},
+          "size": {"value": "三号", "enabled": true, "severity": "提示"},
+          "color": {"value": "#000000", "enabled": true, "severity": "提示"},
+          "bold": {"value": true, "enabled": true, "severity": "提示"},
+          "alignment": {"value": "居中", "enabled": true, "severity": "提示"},
+          "indent": {"value": {"mode": "无"}, "enabled": true, "severity": "提示"},
+          "lineSpacing": {"value": {"mode": "1.5倍行距"}, "enabled": true, "severity": "提示"},
+          "spaceBeforePt": {"value": 12, "enabled": true, "severity": "提示"},
+          "spaceAfterPt": {"value": 0, "enabled": true, "severity": "提示"}
+        },
+        "heading3": {
+          "eastAsia": {"value": "黑体", "enabled": true, "severity": "提示"},
+          "latin": {"value": "Times New Roman", "enabled": true, "severity": "提示"},
+          "size": {"value": "三号", "enabled": true, "severity": "提示"},
+          "color": {"value": "#000000", "enabled": true, "severity": "提示"},
+          "bold": {"value": true, "enabled": true, "severity": "提示"},
+          "alignment": {"value": "居中", "enabled": true, "severity": "提示"},
+          "indent": {"value": {"mode": "无"}, "enabled": true, "severity": "提示"},
+          "lineSpacing": {"value": {"mode": "1.5倍行距"}, "enabled": true, "severity": "提示"},
+          "spaceBeforePt": {"value": 12, "enabled": true, "severity": "提示"},
+          "spaceAfterPt": {"value": 0, "enabled": true, "severity": "提示"}
+        },
+        "heading4": {
+          "eastAsia": {"value": "黑体", "enabled": true, "severity": "提示"},
+          "latin": {"value": "Arial", "enabled": true, "severity": "提示"},
+          "size": {"value": "小四", "enabled": true, "severity": "提示"},
+          "color": {"value": "#000000", "enabled": true, "severity": "提示"},
+          "bold": {"value": true, "enabled": true, "severity": "提示"},
+          "alignment": {"value": "居中对齐", "enabled": true, "severity": "提示"},
+          "indent": {"value": {"mode": "悬挂缩进", "chars": 5}, "enabled": true, "severity": "提示"},
+          "lineSpacing": {"value": {"mode": "多倍行距", "multiple": 3}, "enabled": true, "severity": "提示"},
+          "spaceBeforePt": {"value": 8, "enabled": true, "severity": "提示"},
+          "spaceAfterPt": {"value": 8, "enabled": true, "severity": "提示"}
+        },
+        "body": {
+          "eastAsia": {"value": "宋体", "enabled": true, "severity": "提示"},
+          "latin": {"value": "Algerian", "enabled": true, "severity": "提示"},
+          "size": {"value": "三号", "enabled": true, "severity": "提示"},
+          "bold": {"value": false, "enabled": true, "severity": "提示"},
+          "color": {"value": "#000000", "enabled": true, "severity": "提示"},
+          "alignment": {"value": "居中对齐", "enabled": true, "severity": "提示"},
+          "indent": {"value": {"mode": "悬挂缩进", "chars": 5}, "enabled": true, "severity": "提示"},
+          "lineSpacing": {"value": {"multiple": 10.0}, "enabled": true, "severity": "提示"},
+          "spaceBeforePt": {"value": 8, "enabled": true, "severity": "提示"},
+          "spaceAfterPt": {"value": 8, "enabled": true, "severity": "提示"}
+        },
+        "tableHeader": {
+          "eastAsia": {"value": "楷体", "enabled": true, "severity": "提示"},
+          "latin": {"value": "Arial", "enabled": true, "severity": "提示"},
+          "size": {"value": "五号", "enabled": true, "severity": "提示"},
+          "color": {"value": "#000000", "enabled": true, "severity": "提示"},
+          "bold": {"value": true, "enabled": true, "severity": "提示"},
+          "alignment": {"value": "居中对齐", "enabled": true, "severity": "提示"},
+          "indent": {"value": {"mode": "无"}, "enabled": true, "severity": "提示"},
+          "lineSpacing": {"value": {"mode": "单倍行距"}, "enabled": true, "severity": "提示"},
+          "spaceBeforePt": {"value": 0, "enabled": true, "severity": "提示"},
+          "spaceAfterPt": {"value": 10, "enabled": true, "severity": "提示"}
+        },
+        "tableBody": {
+          "eastAsia": {"value": "宋体", "enabled": true, "severity": "提示"},
+          "latin": {"value": "Times New Roman", "enabled": true, "severity": "提示"},
+          "size": {"value": "小四", "enabled": true, "severity": "提示"},
+          "color": {"value": "#000000", "enabled": true, "severity": "提示"},
+          "bold": {"value": true, "enabled": true, "severity": "提示"},
+          "alignment": {"value": "左对齐", "enabled": true, "severity": "提示"},
+          "indent": {"value": {"mode": "无"}, "enabled": true, "severity": "提示"},
+          "lineSpacing": {"value": {"mode": "单倍行距"}, "enabled": true, "severity": "提示"},
+          "spaceBeforePt": {"value": 0, "enabled": true, "severity": "提示"},
+          "spaceAfterPt": {"value": 10, "enabled": true, "severity": "提示"}
+        },
+        "figure": {
+          "alignment": {"value": "居中", "enabled": true, "severity": "提示"},
+          "indentChars": {"value": 0, "enabled": true, "severity": "提示"}
+        },
+        "tableCaption": {
+          "eastAsia": {"value": "黑体", "enabled": true, "severity": "提示"},
+          "latin": {"value": "Times New Roman", "enabled": true, "severity": "提示"},
+          "size": {"value": "五号", "enabled": true, "severity": "提示"},
+          "bold": {"value": false, "enabled": true, "severity": "提示"},
+          "color": {"value": "#000000", "enabled": true, "severity": "提示"},
+          "alignment": {"value": "居中对齐", "enabled": true, "severity": "提示"},
+          "indent": {"value": {"mode": "无"}, "enabled": true, "severity": "提示"},
+          "lineSpacing": {"value": {"mode": "1.5倍行距"}, "enabled": true, "severity": "提示"},
+          "spaceBeforePt": {"value": 0, "enabled": true, "severity": "提示"},
+          "spaceAfterPt": {"value": 0, "enabled": true, "severity": "提示"}
+        },
+        "figureCaption": {
+          "eastAsia": {"value": "黑体", "enabled": true, "severity": "提示"},
+          "latin": {"value": "Times New Roman", "enabled": true, "severity": "提示"},
+          "size": {"value": "五号", "enabled": true, "severity": "提示"},
+          "bold": {"value": false, "enabled": true, "severity": "提示"},
+          "color": {"value": "#000000", "enabled": true, "severity": "提示"},
+          "alignment": {"value": "居中对齐", "enabled": true, "severity": "提示"},
+          "indent": {"value": {"mode": "无"}, "enabled": true, "severity": "提示"},
+          "lineSpacing": {"value": {"mode": "1.5倍行距"}, "enabled": true, "severity": "提示"},
+          "spaceBeforePt": {"value": 0, "enabled": true, "severity": "提示"},
+          "spaceAfterPt": {"value": 0, "enabled": true, "severity": "提示"}
+        }
+      },
+      "regions": []
+    },
+    "SDSR": {
+      "name": "软件研制总结报告",
+      "rules": {
+        "tocTitle": {
+          "eastAsia": {"value": "黑体", "enabled": true, "severity": "提示"},
+          "bold": {"value": true, "enabled": true, "severity": "提示"},
+          "size": {"value": "三号", "enabled": true, "severity": "提示"},
+          "color": {"value": "#000000", "enabled": true, "severity": "提示"},
+          "alignment": {"value": "居中", "enabled": true, "severity": "提示"}
+        },
+        "toc": {
+          "depth": {"value": "1-3级", "enabled": true, "severity": "提示"},
+          "pageNumberFormat": {"value": "阿拉伯数字", "enabled": true, "severity": "提示"},
+          "pageNumberAlignment": {"value": "左对齐", "enabled": true, "severity": "提示"}
+        },
+        "tocEntry": {
+          "eastAsia": {"value": "宋体", "enabled": true, "severity": "提示"},
+          "latin": {"value": "times new roman", "enabled": true, "severity": "提示"},
+          "size": {"value": "小一", "enabled": true, "severity": "提示"},
+          "bold": {"value": true, "enabled": true, "severity": "提示"},
+          "color": {"value": "#000000", "enabled": true, "severity": "提示"},
+          "alignment": {"value": "两端对齐", "enabled": true, "severity": "提示"},
+          "lineSpacing": {"value": {"mode": "单倍行距"}, "enabled": true, "severity": "提示"},
+          "spaceBeforePt": {"value": 0, "enabled": true, "severity": "提示"},
+          "spaceAfterPt": {"value": 0, "enabled": true, "severity": "提示"}
+        },
+        "headings": {
+          "depth": {"value": 4, "enabled": true, "severity": "提示"}
+        },
+        "heading1": {
+          "eastAsia": {"value": "黑体", "enabled": true, "severity": "提示"},
+          "latin": {"value": "Times New Roman", "enabled": true, "severity": "提示"},
+          "size": {"value": "三号", "enabled": true, "severity": "提示"},
+          "color": {"value": "#000000", "enabled": true, "severity": "提示"},
+          "bold": {"value": true, "enabled": true, "severity": "提示"},
+          "alignment": {"value": "居中", "enabled": true, "severity": "提示"},
+          "indent": {"value": {"mode": "无"}, "enabled": true, "severity": "提示"},
+          "lineSpacing": {"value": {"mode": "1.5倍行距"}, "enabled": true, "severity": "提示"},
+          "spaceBeforePt": {"value": 12, "enabled": true, "severity": "提示"},
+          "spaceAfterPt": {"value": 0, "enabled": true, "severity": "提示"}
+        },
+        "heading2": {
+          "eastAsia": {"value": "黑体", "enabled": true, "severity": "提示"},
+          "latin": {"value": "Times New Roman", "enabled": true, "severity": "提示"},
+          "size": {"value": "三号", "enabled": true, "severity": "提示"},
+          "color": {"value": "#000000", "enabled": true, "severity": "提示"},
+          "bold": {"value": true, "enabled": true, "severity": "提示"},
+          "alignment": {"value": "居中", "enabled": true, "severity": "提示"},
+          "indent": {"value": {"mode": "无"}, "enabled": true, "severity": "提示"},
+          "lineSpacing": {"value": {"mode": "1.5倍行距"}, "enabled": true, "severity": "提示"},
+          "spaceBeforePt": {"value": 12, "enabled": true, "severity": "提示"},
+          "spaceAfterPt": {"value": 0, "enabled": true, "severity": "提示"}
+        },
+        "heading3": {
+          "eastAsia": {"value": "黑体", "enabled": true, "severity": "提示"},
+          "latin": {"value": "Times New Roman", "enabled": true, "severity": "提示"},
+          "size": {"value": "三号", "enabled": true, "severity": "提示"},
+          "color": {"value": "#000000", "enabled": true, "severity": "提示"},
+          "bold": {"value": true, "enabled": true, "severity": "提示"},
+          "alignment": {"value": "居中", "enabled": true, "severity": "提示"},
+          "indent": {"value": {"mode": "无"}, "enabled": true, "severity": "提示"},
+          "lineSpacing": {"value": {"mode": "1.5倍行距"}, "enabled": true, "severity": "提示"},
+          "spaceBeforePt": {"value": 12, "enabled": true, "severity": "提示"},
+          "spaceAfterPt": {"value": 0, "enabled": true, "severity": "提示"}
+        },
+        "heading4": {
+          "eastAsia": {"value": "黑体", "enabled": true, "severity": "提示"},
+          "latin": {"value": "Arial", "enabled": true, "severity": "提示"},
+          "size": {"value": "小四", "enabled": true, "severity": "提示"},
+          "color": {"value": "#000000", "enabled": true, "severity": "提示"},
+          "bold": {"value": true, "enabled": true, "severity": "提示"},
+          "alignment": {"value": "居中对齐", "enabled": true, "severity": "提示"},
+          "indent": {"value": {"mode": "悬挂缩进", "chars": 5}, "enabled": true, "severity": "提示"},
+          "lineSpacing": {"value": {"mode": "多倍行距", "multiple": 3}, "enabled": true, "severity": "提示"},
+          "spaceBeforePt": {"value": 8, "enabled": true, "severity": "提示"},
+          "spaceAfterPt": {"value": 8, "enabled": true, "severity": "提示"}
+        },
+        "body": {
+          "eastAsia": {"value": "宋体", "enabled": true, "severity": "提示"},
+          "latin": {"value": "Algerian", "enabled": true, "severity": "提示"},
+          "size": {"value": "三号", "enabled": true, "severity": "提示"},
+          "bold": {"value": false, "enabled": true, "severity": "提示"},
+          "color": {"value": "#000000", "enabled": true, "severity": "提示"},
+          "alignment": {"value": "居中对齐", "enabled": true, "severity": "提示"},
+          "indent": {"value": {"mode": "悬挂缩进", "chars": 5}, "enabled": true, "severity": "提示"},
+          "lineSpacing": {"value": {"multiple": 20.0}, "enabled": true, "severity": "提示"},
+          "spaceBeforePt": {"value": 8, "enabled": true, "severity": "提示"},
+          "spaceAfterPt": {"value": 8, "enabled": true, "severity": "提示"}
+        },
+        "tableHeader": {
+          "eastAsia": {"value": "楷体", "enabled": true, "severity": "提示"},
+          "latin": {"value": "Arial", "enabled": true, "severity": "提示"},
+          "size": {"value": "五号", "enabled": true, "severity": "提示"},
+          "color": {"value": "#000000", "enabled": true, "severity": "提示"},
+          "bold": {"value": true, "enabled": true, "severity": "提示"},
+          "alignment": {"value": "居中对齐", "enabled": true, "severity": "提示"},
+          "indent": {"value": {"mode": "无"}, "enabled": true, "severity": "提示"},
+          "lineSpacing": {"value": {"mode": "单倍行距"}, "enabled": true, "severity": "提示"},
+          "spaceBeforePt": {"value": 0, "enabled": true, "severity": "提示"},
+          "spaceAfterPt": {"value": 10, "enabled": true, "severity": "提示"}
+        },
+        "tableBody": {
+          "eastAsia": {"value": "宋体", "enabled": true, "severity": "提示"},
+          "latin": {"value": "Times New Roman", "enabled": true, "severity": "提示"},
+          "size": {"value": "小四", "enabled": true, "severity": "提示"},
+          "color": {"value": "#000000", "enabled": true, "severity": "提示"},
+          "bold": {"value": true, "enabled": true, "severity": "提示"},
+          "alignment": {"value": "左对齐", "enabled": true, "severity": "提示"},
+          "indent": {"value": {"mode": "无"}, "enabled": true, "severity": "提示"},
+          "lineSpacing": {"value": {"mode": "单倍行距"}, "enabled": true, "severity": "提示"},
+          "spaceBeforePt": {"value": 0, "enabled": true, "severity": "提示"},
+          "spaceAfterPt": {"value": 10, "enabled": true, "severity": "提示"}
+        },
+        "figure": {
+          "alignment": {"value": "居中", "enabled": true, "severity": "提示"},
+          "indentChars": {"value": 0, "enabled": true, "severity": "提示"}
+        },
+        "tableCaption": {
+          "eastAsia": {"value": "黑体", "enabled": true, "severity": "提示"},
+          "latin": {"value": "Times New Roman", "enabled": true, "severity": "提示"},
+          "size": {"value": "五号", "enabled": true, "severity": "提示"},
+          "bold": {"value": false, "enabled": true, "severity": "提示"},
+          "color": {"value": "#000000", "enabled": true, "severity": "提示"},
+          "alignment": {"value": "居中对齐", "enabled": true, "severity": "提示"},
+          "indent": {"value": {"mode": "无"}, "enabled": true, "severity": "提示"},
+          "lineSpacing": {"value": {"mode": "1.5倍行距"}, "enabled": true, "severity": "提示"},
+          "spaceBeforePt": {"value": 0, "enabled": true, "severity": "提示"},
+          "spaceAfterPt": {"value": 0, "enabled": true, "severity": "提示"}
+        },
+        "figureCaption": {
+          "eastAsia": {"value": "黑体", "enabled": true, "severity": "提示"},
+          "latin": {"value": "Times New Roman", "enabled": true, "severity": "提示"},
+          "size": {"value": "五号", "enabled": true, "severity": "提示"},
+          "bold": {"value": false, "enabled": true, "severity": "提示"},
+          "color": {"value": "#000000", "enabled": true, "severity": "提示"},
+          "alignment": {"value": "居中对齐", "enabled": true, "severity": "提示"},
+          "indent": {"value": {"mode": "无"}, "enabled": true, "severity": "提示"},
+          "lineSpacing": {"value": {"mode": "1.5倍行距"}, "enabled": true, "severity": "提示"},
+          "spaceBeforePt": {"value": 0, "enabled": true, "severity": "提示"},
+          "spaceAfterPt": {"value": 0, "enabled": true, "severity": "提示"}
+        }
+      },
+      "regions": []
+    }
+  },
+  "fields": {
+    "tocTitle": {
+      "eastAsia": "目录标题格式",
+      "bold": "目录标题加粗",
+      "size": "目录标题字号",
+      "color": "目录标题颜色",
+      "alignment": "目录标题对齐"
+    },
+    "toc": {
+      "depth": "目录层级",
+      "pageNumberFormat": "目录页码格式",
+      "pageNumberAlignment": "目录页码对齐"
+    },
+    "tocEntry": {
+      "eastAsia": "目录中文格式",
+      "latin": "目录西文格式",
+      "size": "目录正文字号",
+      "bold": "目录正文加粗",
+      "color": "目录正文颜色",
+      "alignment": "目录正文对齐",
+      "lineSpacing": "目录行间距",
+      "spaceBeforePt": "目录段前间距",
+      "spaceAfterPt": "目录段后间距"
+    },
+    "headings": {
+      "depth": "标题层级"
+    },
+    "heading1": {
+      "eastAsia": "一级标题中文格式",
+      "latin": "一级标题西文格式",
+      "size": "一级标题字号",
+      "color": "一级标题字体颜色",
+      "bold": "一级标题加粗",
+      "alignment": "一级标题对齐",
+      "indent": "一级标题缩进",
+      "lineSpacing": "一级标题行距",
+      "spaceBeforePt": "一级标题段前间距",
+      "spaceAfterPt": "一级标题段后间距"
+    },
+    "heading2": {
+      "eastAsia": "二级标题中文格式",
+      "latin": "二级标题西文格式",
+      "size": "二级标题字号",
+      "color": "二级标题字体颜色",
+      "bold": "二级标题加粗",
+      "alignment": "二级标题对齐",
+      "indent": "二级标题缩进",
+      "lineSpacing": "二级标题行距",
+      "spaceBeforePt": "二级标题段前间距",
+      "spaceAfterPt": "二级标题段后间距"
+    },
+    "heading3": {
+      "eastAsia": "三级标题中文格式",
+      "latin": "三级标题西文格式",
+      "size": "三级标题字号",
+      "color": "三级标题字体颜色",
+      "bold": "三级标题加粗",
+      "alignment": "三级标题对齐",
+      "indent": "三级标题缩进",
+      "lineSpacing": "三级标题行距",
+      "spaceBeforePt": "三级标题段前间距",
+      "spaceAfterPt": "三级标题段后间距"
+    },
+    "heading4": {
+      "eastAsia": "四级标题中文格式",
+      "latin": "四级标题西文格式",
+      "size": "四级标题字号",
+      "color": "四级标题字体颜色",
+      "bold": "四级标题加粗",
+      "alignment": "四级标题对齐",
+      "indent": "四级标题缩进",
+      "lineSpacing": "四级标题行距",
+      "spaceBeforePt": "四级标题段前间距",
+      "spaceAfterPt": "四级标题段后间距"
+    },
+    "body": {
+      "eastAsia": "正文中文字体",
+      "latin": "西文字体",
+      "size": "正文字号",
+      "bold": "正文加粗",
+      "color": "正文字体颜色",
+      "alignment": "正文对齐",
+      "indent": "正文缩进",
+      "lineSpacing": "正文行距",
+      "spaceBeforePt": "段前间距",
+      "spaceAfterPt": "段后间距"
+    },
+    "tableHeader": {
+      "eastAsia": "表头中文字体",
+      "latin": "表头西文字体",
+      "size": "表头字号",
+      "color": "表头字体颜色",
+      "bold": "表头加粗",
+      "alignment": "表头对齐",
+      "indent": "表头缩进",
+      "lineSpacing": "表头行间距",
+      "spaceBeforePt": "表头前间距",
+      "spaceAfterPt": "表头后间距"
+    },
+    "tableBody": {
+      "eastAsia": "表内容中文字体",
+      "latin": "表内容西文字体",
+      "size": "表内容字号",
+      "color": "表内容字体颜色",
+      "bold": "表内容加粗",
+      "alignment": "表内容对齐",
+      "indent": "表内容缩进",
+      "lineSpacing": "表内容行间距",
+      "spaceBeforePt": "表内容前间距",
+      "spaceAfterPt": "表内容后间距"
+    },
+    "figure": {
+      "alignment": "图片对齐",
+      "indentChars": "图片缩进"
+    },
+    "tableCaption": {
+      "eastAsia": "表注 · 中文字体",
+      "latin": "表注 · 西文字体",
+      "size": "表注 · 字号",
+      "bold": "表注 · 加粗",
+      "color": "表注 · 字体颜色",
+      "alignment": "表注 · 对齐",
+      "indent": "表注 · 缩进",
+      "lineSpacing": "表注 · 行距",
+      "spaceBeforePt": "表注 · 段前间距",
+      "spaceAfterPt": "表注 · 段后间距"
+    },
+    "figureCaption": {
+      "eastAsia": "图注 · 中文字体",
+      "latin": "图注 · 西文字体",
+      "size": "图注 · 字号",
+      "bold": "图注 · 加粗",
+      "color": "图注 · 字体颜色",
+      "alignment": "图注 · 对齐",
+      "indent": "图注 · 缩进",
+      "lineSpacing": "图注 · 行距",
+      "spaceBeforePt": "图注 · 段前间距",
+      "spaceAfterPt": "图注 · 段后间距"
+    }
+  }
+}

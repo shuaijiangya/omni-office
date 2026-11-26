@@ -1,0 +1,39 @@
+{
+  "schemaVersion": "1.0",
+  "metadata": { "title": "数据质量复核报告" },
+  "cover": { "documentName": "数据质量复核报告", "projectName": "记录完整性抽查", "version": "1.0" },
+  "layout": { "styleProfile": "ASSESSMENT_WORD" },
+  "sections": [
+    {
+      "title": "抽查结果",
+      "blocks": [
+        { "type": "paragraph", "textRanges": [
+          { "text": "首轮抽查的 20 份记录中，18 份填写完整。", "footnote": "抽查登记表，第 1 页，记录 1 至 20。" },
+          { "text": "两份缺少日期的记录已交回补录。" }
+        ] },
+        { "type": "subsection", "title": "完整性", "blocks": [
+          { "type": "subsection", "title": "统计口径", "blocks": [
+            { "type": "paragraph", "text": "记录同时包含日期和经办人时，计为完整。" }
+          ] }
+        ] },
+        { "type": "table", "headers": ["分类", "记录数（份）"], "rows": [["完整", "18"], ["缺少日期", "2"]],
+          "caption": "首轮抽查记录（来源为抽查登记表，单位为份）" },
+        { "type": "chart", "chartType": "COLUMN", "categories": ["完整", "缺少日期"],
+          "series": [{"name": "记录数", "values": [18, 2]}], "legendVisible": false,
+          "widthPoints": 310, "heightPoints": 135,
+          "caption": "首轮记录完整情况（来源为抽查登记表，单位为份）" }
+      ]
+    },
+    {
+      "title": "补录复核", "blocks": [
+        { "type": "paragraph", "text": "复核人员逐份检查缺失字段及其补录日期。" },
+        { "type": "table", "headers": ["记录编号", "复核结果"], "rows": [["019", "已补齐"], ["020", "已补齐"]],
+          "caption": "补录记录复核明细（来源为复核登记表，单位为份）" },
+        { "type": "chart", "chartType": "COLUMN", "categories": ["已补齐", "待补录"],
+          "series": [{"name": "记录数", "values": [2, 0]}], "legendVisible": false,
+          "widthPoints": 310, "heightPoints": 135,
+          "caption": "补录复核结果（来源为复核登记表，单位为份）" }
+      ]
+    }
+  ]
+}
