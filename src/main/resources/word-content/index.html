@@ -1,0 +1,239 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>内容模板管理 · 评估报告生成智能体</title>
+  <link rel="stylesheet" href="/word-content-templates/workspace.css">
+  <link rel="stylesheet" href="/report-agent/library.css">
+  <script src="/word-content-templates/agent-links.js" defer></script>
+</head>
+<body class="content-editor">
+<header class="appbar">
+  <a id="return-agent" href="/report-agent/">返回智能体工作台</a>
+  <h1>模板管理</h1>
+  <nav class="app-nav" aria-label="模板类型">
+    <a aria-current="page">内容模板</a>
+    <a href="/word-style-templates" data-library-link>样式模板</a>
+  </nav>
+  <button id="report-list-open" type="button" aria-haspopup="dialog">报告实例</button>
+  <button class="primary import" id="upload" type="button" disabled><span aria-hidden="true">＋</span>上传 Word</button>
+  <input type="file" id="file" accept=".doc,.docx" hidden>
+</header>
+<main class="workspace">
+  <aside class="sidebar" aria-label="文档与章节导航">
+    <div class="library-field">
+      <label for="library">当前文档</label>
+      <button id="delete-record" type="button" disabled>删除记录</button>
+      <select id="library"></select>
+    </div>
+    <details id="chapter-list" open>
+      <summary>章节目录 <span id="chapter-count" class="count"></span><i class="caret" aria-hidden="true"></i></summary>
+      <div class="outline-search"><span class="search-icon" aria-hidden="true"></span>
+        <input type="search" id="chapter-search" aria-label="搜索章节标题" placeholder="搜索章节标题" autocomplete="off">
+      </div>
+      <nav id="outline" aria-label="章节"></nav>
+      <p id="no-matches" hidden>没有匹配的章节</p>
+    </details>
+  </aside>
+  <div id="reader">
+    <div id="status" role="status" aria-live="polite"></div>
+    <div class="document-bar">
+      <div class="document-info"><h2 id="title">章节预览</h2><p id="doc-meta" hidden></p></div>
+      <div class="tool-actions">
+        <button type="button" id="open-style" aria-controls="style-panel" aria-expanded="false" disabled>编辑样式</button>
+        <button type="button" id="open-format" aria-haspopup="dialog" disabled>原文样式</button>
+        <button type="button" id="open-report" aria-haspopup="dialog" disabled>新建报告实例</button>
+        <a id="apply-template" class="apply-template" hidden>将模板用于报告方案</a>
+      </div>
+    </div>
+    <div class="canvas" id="reader-canvas">
+      <div class="paper-toolbar"><div class="view-switch" aria-label="预览方式">
+        <button id="mode-pages" type="button" aria-pressed="true">逐页预览</button>
+        <button id="mode-content" type="button" aria-pressed="false">章节内容</button>
+      </div><div class="links" id="downloads"></div></div>
+      <p id="pagination-note" hidden></p>
+      <section id="page-view" aria-label="逐页预览">
+        <div class="page-nav"><span id="layout-source"></span><div>
+          <button id="page-prev" aria-label="上一页" disabled>‹</button>
+          <label>第 <input id="page-number" type="number" min="1" value="1" aria-label="跳转页码" disabled> 页</label>
+          <span id="page-total"></span><button id="page-next" aria-label="下一页" disabled>›</button>
+        </div></div>
+        <p id="page-status" role="status"></p>
+        <div id="page-sheet" hidden></div>
+      </section>
+      <article class="paper" id="content-view" hidden>
+        <section id="preview" aria-label="当前章节"><p class="empty">选择已保存的文档，或上传 Word 开始预览。</p></section>
+      </article>
+    </div>
+  </div>
+  <aside id="style-panel" hidden aria-label="段落与单元格样式">
+    <div class="dialog-head"><h2 id="style-heading">段落与单元格样式</h2><button type="button" class="close" id="close-style" aria-label="关闭样式编辑器">×</button></div>
+    <form class="drawer-body" id="style-form">
+      <div id="style-controls">
+      <label for="style-target">当前编辑位置</label><select id="style-target"></select>
+      <p id="selected-excerpt"></p>
+      <div id="cell-scope" hidden><label for="scope-target">编辑范围</label><select id="scope-target"></select></div>
+      <p id="style-query-status" role="status"></p>
+      <details id="style-evidence" hidden><summary>查看识别样式与文字片段</summary><div id="style-evidence-body"></div><a id="style-json" target="_blank" rel="noopener">查看查询 JSON</a></details>
+      <fieldset id="style-fields" disabled>
+        <div class="style-tabs" aria-label="样式设置">
+          <button type="button" id="tab-paragraph" aria-pressed="true" aria-controls="paragraph-settings">段落</button>
+          <button type="button" id="tab-font" aria-pressed="false" aria-controls="font-settings">字体</button>
+        </div>
+        <div id="paragraph-settings">
+          <label for="style-alignment">对齐方式</label><select id="style-alignment"></select>
+          <h3>缩进</h3>
+          <div class="style-pair"><label>左侧（字符）<input id="style-leftIndentChars" type="number" min="-100" max="100" step=".01"></label>
+            <label>右侧（字符）<input id="style-rightIndentChars" type="number" min="-100" max="100" step=".01"></label></div>
+          <div class="style-pair"><label>特殊格式<select id="special-indent"></select></label>
+            <label><span id="indent-unit">缩进量（字符）</span><input id="indent-chars" type="number" min=".01" max="100" step=".01"></label></div>
+          <h3>间距</h3>
+          <div class="style-pair"><label>段前（磅）<input id="style-spaceBeforePt" type="number" min="0" max="1584" step=".05"></label>
+            <label>段后（磅）<input id="style-spaceAfterPt" type="number" min="0" max="1584" step=".05"></label></div>
+          <div class="style-pair"><label>行距<select id="line-rule"></select></label>
+            <label><span id="line-unit">设置值</span><input id="line-value" type="number" min=".05" max="1584" step=".05"></label></div>
+          <details class="page-options"><summary>换行与分页</summary>
+            <div class="style-pair"><label>孤行控制<select id="style-widowControl"></select></label>
+              <label>段中不分页<select id="style-keepLines"></select></label></div>
+            <div class="style-pair"><label>与下段同页<select id="style-keepNext"></select></label>
+              <label>段前分页<select id="style-pageBreakBefore"></select></label></div>
+          </details>
+        </div>
+        <div id="font-settings" hidden>
+          <label for="style-eastAsia">中文字体</label><select id="style-eastAsia"></select>
+          <label for="style-latin">西文字体</label><select id="style-latin"></select>
+          <label>字号<select id="style-sizePt"></select></label>
+          <label for="style-color">文字颜色</label><input id="style-color" type="text" pattern="auto|#[0-9A-Fa-f]{6}" placeholder="auto 或 #RRGGBB" title="输入 auto 或六位十六进制颜色（例如 #336699）">
+          <div class="style-pair"><label>加粗<select id="style-bold"></select></label><label>斜体<select id="style-italic"></select></label></div>
+        </div>
+        <details class="page-options"><summary>恢复单项原文设置</summary><label for="style-clear-field">要恢复的属性</label>
+          <div class="style-pair"><select id="style-clear-field"></select><button type="button" id="style-clear">恢复此项</button></div></details>
+      </fieldset>
+      </div>
+      <div class="style-footer">
+        <p id="style-status" role="status"></p>
+        <div class="style-actions"><button id="style-save" class="primary" type="submit" disabled>保存样式</button>
+          <button id="style-reset" type="button" disabled>恢复原样式</button></div>
+      </div>
+    </form>
+  </aside>
+</main>
+<div id="style-backdrop" hidden aria-hidden="true"></div>
+<dialog id="tool-dialog" class="drawer" aria-labelledby="tool-title">
+  <div class="dialog-head"><h2 id="tool-title"></h2><form method="dialog"><button aria-label="关闭工具" class="close">×</button></form></div>
+  <div class="drawer-body">
+    <section id="recognized-format" hidden>
+      <div class="table-scroll" id="format-summary"></div>
+      <label for="native-story">文档区域</label><select id="native-story"></select>
+      <button type="button" id="inspect-story">逐项查看格式</button>
+    </section>
+
+  </div>
+</dialog>
+<dialog id="report-workspace" aria-labelledby="report-title">
+  <div class="dialog-head">
+    <div><h2 id="report-title">报告实例</h2><p id="report-meta"></p></div>
+    <button type="button" id="close-reports" class="close" aria-label="关闭报告工作台">×</button>
+  </div>
+  <fieldset class="report-controls" id="report-controls">
+    <div class="report-library">
+      <label>继续编辑报告<select id="report-library"><option value="">选择已保存的报告</option></select></label>
+      <details id="report-create-box"><summary>从当前文档创建报告</summary>
+        <div><label>报告名称<input id="report-name" type="text" maxlength="120"></label>
+          <button type="button" id="report-create">创建报告</button></div><p id="report-source"></p>
+      </details>
+    </div>
+    <div id="report-body" hidden>
+      <nav class="report-tabs" aria-label="报告工作区">
+        <button id="edit-report" type="button">撰写与材料</button><button id="edit-tables" type="button">动态表格</button>
+        <button id="check-materials" type="button">资料核对</button><button id="review-report" type="button">审阅方案</button><button id="view-versions" type="button">定版记录</button>
+      </nav>
+      <div class="report-page" id="report-writing">
+        <div class="report-fields">
+          <label>报告提示词<textarea id="report-prompt" rows="3" placeholder="写下报告用途、改写要求或需要保留的内容"></textarea></label>
+          <label>全篇材料<textarea id="report-materials" rows="3" placeholder="粘贴项目资料、数据或说明"></textarea></label>
+        </div>
+        <div class="report-section-picker"><label>编辑章节<select id="report-section"></select></label>
+          <label>生成策略<select id="report-strategy" aria-describedby="strategy-help">
+            <option value="original">沿用原文</option><option value="rewrite">按材料改写</option>
+            <option value="fill">按材料填表</option><option value="repeat">按样表重复</option>
+          </select></label></div>
+        <div class="report-strategy-help"><p id="strategy-help" class="report-hint"></p><button type="button" id="strategy-table" hidden>配置本章样表</button></div>
+        <label>本章材料<textarea id="report-material" rows="2"></textarea></label>
+        <h3>章节正文</h3><div id="section-editors"></div>
+        <details id="report-paragraph"><summary>单独编辑标题、段落或表格内文字</summary>
+          <label>原文位置<select id="report-slot"></select></label>
+          <label>本次报告文字<textarea id="report-text" rows="3"></textarea></label>
+          <div class="report-fields"><label>段落对齐<select id="report-alignment"><option value="">沿用原文</option><option value="left">左对齐</option><option value="center">居中</option><option value="right">右对齐</option><option value="both">两端对齐</option><option value="distribute">分散对齐</option></select></label>
+            <label>字号（磅）<input id="report-font-size" type="number" min="1" max="1638" step="0.5" placeholder="沿用原文"></label></div>
+        </details>
+        <details id="report-additions"><summary>新增章节</summary><div id="report-added-list"></div>
+          <button id="report-add-chapter" type="button">在当前章之后新增章节</button></details>
+        <div class="actions"><button class="primary" type="button" id="make-draft">生成待审方案</button>
+          <button id="review-manual" type="button">审阅当前修改</button></div>
+      </div>
+      <div class="report-page" id="report-tables" hidden>
+        <label>原文样表<select id="table-select"></select></label><p id="table-source"></p>
+        <div id="table-options" hidden>
+          <div class="table-scroll" id="table-original"></div>
+          <div class="report-table-config">
+            <label>生成方式<select id="table-mode"><option value="rows">按行增减</option><option value="tables">按样表复制多张表</option></select></label>
+            <label>重复区起始样行<select id="table-template-row"></select></label><label>重复区末行<select id="table-end-row"></select></label>
+          </div>
+          <p class="report-hint">每条数据沿用起始样行的格式，替换整个重复区。重复区前后的行保留。手工编辑过的表格方案会在生成时保留。</p>
+          <button type="button" id="table-enable">加入表格方案</button>
+          <fieldset id="table-column-requirements" hidden>
+            <legend>重复行的列要求</legend>
+            <p class="report-hint">规则用于这份样表的所有副本。每个未填完整的必填格计一个缺陷。未设置的列沿用缺项提示。</p>
+            <div id="table-column-fields"></div>
+          </fieldset>
+          <div id="table-copies"></div>
+          <div class="actions"><button type="button" id="table-add-copy" hidden>新增一张表</button>
+            <button type="button" id="table-remove" hidden>撤销该表方案</button></div>
+        </div>
+      </div>
+      <div class="report-page" id="report-material-review" hidden>
+        <div id="material-list">
+          <div class="material-list-head"><div><h3>资料核对</h3><p id="material-count" aria-live="polite"></p></div>
+            <button type="button" id="material-refresh">刷新核对结果</button></div>
+          <div class="report-fields"><label>搜索核对项<input id="material-search" type="search" placeholder="章节、类、方法或字段名称"></label>
+          <label>核对状态<select id="material-filter"><option value="defect">必填缺陷</option><option value="missing" selected>缺项</option><option value="matched">已匹配材料</option>
+            <option value="manual">手工补录</option><option value="unverified">待核实</option><option value="all">全部</option></select></label></div>
+          <div id="material-items"></div>
+        </div>
+        <div id="material-edit" hidden>
+          <button type="button" id="material-back">返回核对清单</button>
+          <h3 id="material-heading"></h3><p id="material-location"></p>
+          <div id="material-evidence-list"></div>
+          <fieldset id="material-frame" disabled aria-label="草稿中所选字段的位置"></fieldset>
+          <label>补录内容<input id="material-value" type="text" autocomplete="off"></label>
+          <label>补录依据（选填）<textarea id="material-evidence" rows="2" placeholder="填写资料出处或原文摘录"></textarea></label>
+          <p id="material-notice" role="status"></p><button id="material-apply" type="button" class="primary">保存此项补录</button>
+        </div>
+      </div>
+      <div class="report-page" id="report-review" hidden>
+        <h3>待定版内容</h3><p id="pending-note"></p><p id="draft-note"></p>
+        <div id="review-content"></div>
+        <button type="button" class="primary" id="finalize-report">按当前内容定版</button>
+      </div>
+      <div class="report-page" id="report-versions" hidden>
+        <label>已定版的报告<select id="report-version"></select></label><div id="version-detail"></div>
+      </div>
+    </div>
+    <div class="report-footer"><p role="status" aria-live="polite" id="report-feedback"></p>
+      <button type="button" id="reload-report" hidden>载入服务器版本</button>
+      <button type="button" id="save-report" hidden>保存草稿</button></div>
+  </fieldset>
+</dialog>
+<dialog id="format-dialog" class="inspector" aria-labelledby="format-title">
+  <div class="dialog-head"><h2 id="format-title">此处的原 Word 格式</h2><form method="dialog"><button class="close" aria-label="关闭格式详情">×</button></form></div>
+  <div class="drawer-body"><label for="native-node">内容位置</label><select id="native-node"></select>
+    <p id="native-style"></p><div class="table-scroll" id="native-values"></div>
+    <details><summary>完整 Word 格式属性</summary><pre id="native-details"></pre></details>
+  </div>
+</dialog>
+<script src="/word-content-templates/pages.js" defer></script>
+<script src="/word-content-templates/reports.js" defer></script>
+<script src="/word-content-templates/editor.js" defer></script>
+</body></html>

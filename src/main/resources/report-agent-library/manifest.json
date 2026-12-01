@@ -1,0 +1,7 @@
+{
+  "name": "质量文档示例库",
+  "documents": [
+    {"id":"weekly-notes","name":"文档质量周报.md","sha256":"0f0da8d6c44529307c7a14695e3e52fd33e39656f11b4af481b83f17643eb882"},
+    {"id":"review-counts","name":"文档复核统计.csv","sha256":"1367b1956d6f5dc6221a6334346bdd82e1b59c78433a67893ac1cae55acaad34"}
+  ]
+}

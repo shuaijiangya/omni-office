@@ -63,7 +63,7 @@ class DocumentFormattingCapabilitiesDemoTest {
         NodeCollection tables = word.getChildNodes(NodeType.TABLE, true);
         Paragraph coloredParagraph = findParagraph(word, "红色字体用于风险提示");
         Paragraph richParagraph = findParagraph(word, "同一段落");
-        String text = word.getText();
+        String text = word.toString(com.aspose.words.SaveFormat.TEXT);
 
         assertEquals(new Color(192, 0, 0), coloredParagraph.getRuns().get(0).getFont().getColor());
         assertEquals(5, richParagraph.getRuns().getCount());

@@ -100,7 +100,7 @@ class AsposeDocxRendererTest {
         Document document = new Document(output.toString());
         var tables = document.getFirstSection().getBody().getTables();
         assertEquals(2, tables.getCount());
-        assertEquals("表 1 统计结果", tables.get(1).getNextSibling().getText().strip());
+        assertEquals("表 1 统计结果", tables.get(1).getNextSibling().toString(com.aspose.words.SaveFormat.TEXT).strip());
     }
 
     @Test
@@ -483,6 +483,29 @@ class AsposeDocxRendererTest {
     }
 
     @Test
+    void exportsWordRecognizableTableCaptionsAndForwardCrossReferences() throws Exception {
+        Path file=Files.createTempFile("native-table-reference",".docx");
+        DocxDocument.create().section().heading1("调查")
+                .paragraph().text("预见").captionRef(CaptionType.TABLE,"later").end()
+                .tableCaption("first","第一次观察").table().row("第一组").end()
+                .tableCaption("later","第二次观察").table().row("第二组").end()
+                .paragraph().text("回顾").captionRef(CaptionType.TABLE,"first").end().end().save(file);
+        Document doc=new Document(file.toString());
+        java.util.List<String> captions=new java.util.ArrayList<>(), refs=new java.util.ArrayList<>();
+        for(com.aspose.words.Field f:doc.getRange().getFields()){
+            if(f instanceof com.aspose.words.FieldSeq) captions.add(f.getResult());
+            if(f instanceof com.aspose.words.FieldRef){
+                String name=((com.aspose.words.FieldRef)f).getBookmarkName();
+                assertNotNull(doc.getRange().getBookmarks().get(name));
+                refs.add(f.getResult());
+            }
+        }
+        assertEquals(java.util.List.of("1","2"),captions);
+        assertEquals(java.util.List.of("表 2","表 1"),refs);
+        assertEquals(2,doc.getChildNodes(NodeType.TABLE,true).getCount());
+    }
+
+    @Test
     void rendersGjb438cFrontMatterListsCaptionRefsAndMergedTable() throws Exception {
         Path dir = Files.createTempDirectory("docx-phase2");
         Path output = dir.resolve("phase2.docx");
@@ -617,11 +640,11 @@ class AsposeDocxRendererTest {
      * @param text 段落应包含的文本
      * @return 匹配的段落
      */
-    private Paragraph findParagraph(Document document, String text) {
+    private Paragraph findParagraph(Document document, String text) throws Exception {
         NodeCollection paragraphs = document.getChildNodes(NodeType.PARAGRAPH, true);
         for (int i = 0; i < paragraphs.getCount(); i++) {
             Paragraph paragraph = (Paragraph) paragraphs.get(i);
-            if (paragraph.getText().contains(text)) {
+            if (paragraph.toString(com.aspose.words.SaveFormat.TEXT).contains(text)) {
                 return paragraph;
             }
         }
@@ -689,7 +712,7 @@ class AsposeDocxRendererTest {
      *
      * @param document 待检查文档
      */
-    private void assertAllTitleEffectsDisabled(Document document) {
+    private void assertAllTitleEffectsDisabled(Document document) throws Exception {
         assertTextEffectsDisabled(findParagraph(document, "文档标题"));
         for (int level = 1; level <= 9; level++) {
             assertTextEffectsDisabled(findParagraph(document, "标题级别" + level));

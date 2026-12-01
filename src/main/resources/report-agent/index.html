@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#193b66"><title>评估报告生成智能体</title>
+<link rel="stylesheet" href="/report-agent/app.css"><script src="/report-agent/exercise.js" defer></script><script src="/report-agent/workflow.js" defer></script><script src="/report-agent/template-plan.js" defer></script><script src="/report-agent/app.js" defer></script></head>
+<body>
+<header class="toolbar">
+  <span id="step-indicator" hidden></span><strong class="app-name">评估报告生成智能体</strong>
+  <nav aria-label="主导航">
+    <button id="toggle-flow" hidden aria-controls="workflow" aria-expanded="false" data-icon="panel">查看流程</button>
+    <button id="toggle-canvas" hidden aria-controls="canvas" aria-expanded="true" data-icon="panel">收起成果</button>
+    <button id="home" data-icon="home">主页</button><button id="history" data-icon="history">历史对话</button>
+    <button id="new-chat" data-icon="plus">新建对话</button><button id="templates" data-icon="settings">模板管理</button>
+  </nav>
+</header>
+<main id="welcome">
+  <section class="hero" aria-labelledby="welcome-title">
+    <div class="welcome-mark" aria-hidden="true" data-icon="sparkles"></div>
+    <h1 id="welcome-title">你好，我是评估报告生成智能体</h1>
+    <p>选择评估材料，我会生成可编辑、可导出的正式评估报告。</p>
+    <form id="create-report" class="welcome-task">
+      <label class="prompt-label" for="content-template">内容模板</label>
+      <select id="content-template"><option value="exercise">读者服务演练评估 · 模拟数据</option><option value="prototype-outline">复盘评估报告 · 原型 11 章目录</option><option value="review">复盘报告 · 按章节重新起草</option><option value="materials">根据材料整理</option></select>
+      <label class="prompt-label" for="welcome-style">Word 样式模板</label><select id="welcome-style"></select>
+      <div class="material-entry"><span class="entry-icon" data-icon="database" aria-hidden="true"></span>
+        <div><small>评估材料</small><strong id="selected-summary">选择评估材料</strong></div>
+        <button type="button" id="pick-materials" data-icon="folder">选择评估材料</button>
+      </div>
+      <div class="optional-entry"><span data-icon="clip"><b>补充材料</b> <span class="optional-note">本地文件，可一次上传多份</span></span>
+        <button type="button" id="extend-materials">扩展材料范围</button>
+        <button type="button" id="upload-materials" data-icon="folder">上传材料</button>
+      </div>
+      <label class="prompt-label" for="prompt">补充要求（选填）</label>
+      <div class="prompt-box"><textarea id="prompt" rows="4" placeholder="例如：面向评审小组，按章节整理项目进展，保留原始表格和插图"></textarea>
+        <div class="prompt-tools"><button type="button" id="choose-prompt" data-icon="wand">智能输入</button></div></div>
+      <footer class="welcome-footer"><a href="/report-agent/acceptance.html" target="_blank" rel="noopener">功能验收清单</a><span id="welcome-hint" role="status"></span><button id="start" class="primary large" type="submit">开始智能生成 <span aria-hidden="true">→</span></button></footer>
+    </form>
+  </section>
+</main>
+<main id="work" hidden>
+  <aside id="workflow" hidden aria-label="生成流程"><div class="section-bar"><strong>报告生成流程</strong></div><div id="steps"></div><details class="process-files"><summary>过程文件</summary><div id="process-files"></div></details></aside>
+  <section id="conversation" aria-label="步骤会话">
+    <div class="conversation-scroll" id="transcript"></div>
+    <div class="composer"><div class="composer-head"><strong>建议指令</strong><button id="instruction-examples">可调整内容</button><span id="revision"></span></div>
+      <div id="quick-instructions"></div>
+      <label class="sr" for="instruction-text">问题或修改指令</label><textarea id="instruction-text" rows="2" placeholder="输入问题或修改指令，例如：把阅读说明精简为两段"></textarea>
+      <div class="composer-foot"><button type="button" id="show-sources" data-icon="clip">添加资料</button><select id="command-target" aria-label="指令作用对象"><option value="plan">报告方案</option><option value="document">报告正文</option></select><select id="command-scope" aria-label="指令作用章节"></select><button class="primary" id="send-command">发送</button></div></div>
+  </section>
+  <div id="canvas-divider" role="separator" tabindex="0" aria-orientation="vertical"
+       aria-controls="canvas" aria-label="调整报告画布宽度" hidden></div>
+  <section id="canvas" aria-label="方案与文档画布">
+    <div class="canvas-tabs"><button id="plan-tab">报告方案</button><button id="draft-tab">报告文档</button></div>
+    <div class="canvas-tools"><span id="canvas-state"></span><div>
+      <button id="edit-mode" aria-pressed="false" hidden data-icon="edit">编辑</button>
+      <button id="save-report" data-icon="save">保存</button><button id="export" data-icon="download" hidden>导出 Word</button>
+    </div></div>
+    <div class="canvas-scroll" id="canvas-scroll">
+      <section id="plan-canvas" class="plan-card">
+        <h2>报告生成方案</h2><div id="exercise-plan" hidden></div>
+        <label for="plan-title">报告标题</label><input id="plan-title" type="text">
+        <label for="work-prompt">本次报告的生成要求</label><textarea id="work-prompt" rows="3"></textarea><button id="save-prompt">保存要求</button>
+        <label for="plan-lines">章节与整理步骤</label><textarea id="plan-lines" rows="7" placeholder="每行一项"></textarea>
+        <section id="plan-coverage-gaps" class="exercise-gaps" aria-label="章节材料缺口" hidden></section>
+        <details id="review-plan" class="plan-accordion" hidden>
+          <summary><span class="accordion-number">01</span><span><strong>章节结构与材料</strong><small id="coverage-hint"></small></span></summary>
+          <div id="chapter-material-rows" class="accordion-body"></div>
+        </details>
+        <details id="format-disclosure" class="plan-accordion" hidden>
+          <summary><span class="accordion-number">02</span><span><strong>文档格式规范</strong><small id="standard-version"></small></span></summary>
+          <dl id="document-standard" class="accordion-body"></dl>
+        </details>
+        <div class="outline-tools plan-settings">
+          <button id="plan-content">选择内容模板</button><small id="plan-content-name"></small>
+          <button id="open-section-settings" aria-controls="section-settings" aria-expanded="false" hidden>章节设置</button>
+          <button id="plan-format">导出 Word 样式</button><small id="plan-format-name"></small>
+        </div>
+        <section id="section-settings" aria-label="章节设置" hidden>
+          <div class="outline-tools"><span id="outline-summary"></span><button type="button" id="report-materials">更换本次材料</button></div>
+          <div id="coverage-status"></div>
+          <label for="outline-section">选择章节</label><select id="outline-section"></select>
+          <div class="outline-tools"><button type="button" id="section-up">上移</button><button type="button" id="section-down">下移</button><button type="button" id="section-add">新增同级章节</button><button type="button" id="section-delete">删除章节</button></div>
+          <label for="section-title">章节标题</label><input id="section-title" maxlength="512">
+          <label for="section-level">标题层级</label><select id="section-level"></select>
+          <label for="section-focus">本节编写重点</label><textarea id="section-focus" rows="2" maxlength="240"></textarea>
+          <fieldset id="section-materials"><legend>本节使用的材料</legend></fieldset>
+          <label for="required-sources">必需材料文件名（每行一份，选填）</label><textarea id="required-sources" rows="2"></textarea>
+          <p id="section-fixture" hidden>固定模拟数据 · 使用文档样件，正文和图表均标注来源。</p>
+        </section>
+        <fieldset class="mode-options"><legend>草稿生成方式</legend>
+          <label><input type="radio" name="generation" value="source" checked><span><b>沿用材料原文</b><small>保留材料中的段落、表格和图片</small></span></label>
+          <label><input type="radio" name="generation" value="prompt"><span><b>按提示词整理</b><small>按本次要求摘编内容并组织章节</small></span></label>
+        </fieldset>
+        <div class="canvas-footer"><span id="plan-gate" hidden></span><button id="generate" class="primary" data-icon="sparkles">采用方案并开始生成</button></div>
+      </section>
+      <div id="doc-canvas" hidden>
+        <div class="document-actions"><button id="find-content">查找与定位</button><button id="pages-mode">按页查看</button><a id="page-preview" target="_blank" rel="noopener">打印 / PDF</a>
+          <span id="zoom-controls"><button id="zoom-out" aria-label="缩小">−</button><output id="canvas-zoom">100%</output><button id="zoom-in" aria-label="放大">＋</button></span><button id="canvas-fullscreen">全屏</button></div>
+        <iframe id="pages-frame" title="Word 排版分页预览" hidden></iframe>
+        <article class="paper"><div id="doc-heading"></div><div id="blocks"></div></article>
+        <div class="paging" id="paging" hidden><button id="previous">上一组</button><span id="range"></span><button id="next">下一组</button></div>
+        <div class="review-bar"><button id="select-template" data-icon="settings">选择模板</button><span id="template-name"></span><button id="confirm" class="primary" data-icon="check">确认报告</button></div>
+      </div>
+    </div>
+  </section>
+</main>
+<dialog id="template-admin" aria-labelledby="admin-title">
+  <header><button id="leave-admin" type="button">返回智能体工作台</button><h2 id="admin-title">模板管理</h2>
+    <div class="admin-tabs" role="tablist" aria-label="模板管理类别">
+      <button id="admin-style" type="button" role="tab" aria-selected="true" aria-controls="admin-style-panel" data-library="style">样式管理</button>
+      <button id="admin-content" type="button" role="tab" aria-selected="false" aria-controls="admin-content-panel" data-library="content" tabindex="-1">内容管理</button>
+    </div>
+    <button id="refresh-admin" type="button">刷新模板库</button></header>
+  <div id="admin-style-panel" class="library-panel" role="tabpanel" aria-labelledby="admin-style"></div>
+  <div id="admin-content-panel" class="library-panel" role="tabpanel" aria-labelledby="admin-content" hidden></div>
+  <p id="admin-status" role="status" hidden></p>
+</dialog>
+<dialog id="drawer" aria-labelledby="drawer-title">
+  <div class="drawer-header"><h2 id="drawer-title"></h2><button id="close-dialog" class="icon-button" aria-label="关闭" data-icon="close"></button></div>
+  <p id="drawer-sub"></p><div id="drawer-content"></div><footer id="drawer-actions"></footer>
+</dialog>
+<input id="file-input" type="file" multiple hidden>
+<div id="toast" role="status" aria-live="polite" hidden></div>
+<noscript>请启用 JavaScript 以使用报告工作台。</noscript>
+</body></html>

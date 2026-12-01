@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>评估报告智能体 · 功能对照与验收</title>
+<style>
+:root{font:16px/1.55 system-ui,sans-serif;color:#162c42;background:#f4f7fa}
+main{max-width:1180px;margin:auto;padding:24px}h1{font-size:clamp(24px,4vw,36px);margin:12px 0}
+nav,header{display:flex;gap:1rem;align-items:center;flex-wrap:wrap}header{justify-content:space-between}
+a{color:#165e85}p{max-width:78ch}.sheet{overflow-x:auto;background:white;border:1px solid #c4d2de}
+table{border-collapse:collapse;width:100%;min-width:700px}th,td{padding:10px 12px;border-bottom:1px solid #d7dfe6;text-align:left;vertical-align:top}
+thead{background:#193b5f;color:#fff}td:nth-child(2){min-width:9em}small{color:#476275}
+input{width:19px;height:19px;accent-color:#176b71}tr:has(input:checked){background:#eef9f4}
+@media print{nav{display:none}main{padding:0}.sheet{overflow:visible}table{min-width:0;font-size:10pt}tr{break-inside:avoid}}
+</style></head><body><main><nav><a href="/report-agent/">返回报告工作台</a><button onclick="window.print()">打印清单</button></nav>
+<header><h1>原型功能对照与验收</h1><strong id="count"></strong></header>
+<p>对照 1578 门户中的报告智能体。每项可在 18087 单独操作。勾选结果保存在当前浏览器。</p>
+<details id="prototype-outline"><summary>查看原型「复盘评估报告」样例的 11 个章节</summary>
+<ol><li>任务背景与演练环境</li><li>评估依据与指标定义</li><li>任务实施总体情况</li><li>目标达成与能力评价</li>
+<li>多年度演训变化分析 <small>Agent建议</small></li><li>结论依据与证据说明 <small>Agent建议</small></li>
+<li>关键问题与薄弱环节</li><li>通信主备切换异常事件分析</li><li>原因分析与排除性验证</li><li>复训建议与整改措施</li><li>综合结论</li></ol>
+<p><a href="/report-agent/?template=prototype-outline">用原型目录新建方案</a>。工作台取当前方案的标题、顺序和材料覆盖情况。</p></details>
+<div class="sheet"><table><thead><tr><th>我已验收</th><th>原型功能</th><th>18087 的行为与验收方法</th><th>范围</th></tr></thead><tbody id="checks"></tbody></table></div>
+<script>
+const rows=[
+['reader-batch','第一阶段 1 · 按年度和场次载入','打开读者服务演练评估，使用四份模拟数据。展开解析，核对 320+240+120+32=712，下载演训数据分析。另开单场只选 2026，应为 320 条。','演训数据分析.docx'],
+['reader-quality','第一阶段 2 · 结构和质量','打开数据解析结果和质量报告，核对 2024 到馆数据第 2 行 visits24-1 缺复核单号，再点开原件查看该行。','数据质量报告.pdf'],
+['reader-reuse','第一阶段 3 · 复用登记结果','下载结果工作表，核对 2025 年 80%、2026 年 85%，均为 desk-v1。原件改名上传仍可复用；截取部分记录后需重新核对。','能力指标计算结果.xlsx'],
+['reader-scope','第一阶段 4 · 数据适用范围','对照批次用途。本场用于正文，同口径历史用于对比，到馆数据只可用作口径背景，展陈盘点不进入生成材料。','生成输入'],
+['reader-fit','第二阶段 1 · 推荐报告模板','对照单场和跨年度方案，核对推荐依据、当前选择和本次要求。','模板适配分析.docx'],
+['reader-boundary','第二阶段 2 · 说明适用边界','展开报告策划，查看分母差异和归责的证据限制。','适用边界'],
+['reader-outline','第二阶段 3 · 动态规划目录','默认跨年共 11 章。将内容模板改为单场，跨年变化章移除；改回跨年度后恢复。检查调整章节和原因。','报告目录方案.docx'],
+['reader-map','第二阶段 4 · 章节证据映射','下载工作表，逐章查看文件名、覆盖状态和缺口；打开缺口点定位章节。','章节材料映射.xlsx'],
+['reader-gate','第三阶段 · 方案确认','未补齐时应为 10/11，采用按钮不可用。收起章节结构仍能看到缺口和校验规则。','界面及服务端校验'],
+['reader-proof','第三阶段 · 补充与重新校验','只填写两个年份，覆盖维持 10/11。用 Agent 自动补充核对记录，或上传含两个年度、同口径值及变化的文件。覆盖应变为 11/11，刷新仍能查看来源。','三种补充方式'],
+['reader-write','采用方案 · 生成和导出','在生成要求里填写「评估摘要的第一句话请写“本次复核聚焦读者咨询台”。」采用方案并生成。在 Word 中搜索引号内的原句，应只出现在摘要正文一次。再向该章节发送修订指令，核对新定稿。','实际模型与 Word'],
+['sources','选择数据、扩展范围','按年度、来源或文件名筛选材料，跨组勾选后返回首页，核对文件数和名称。','文档资料库'],
+['source-types','查看数据与过程文件','在左栏“过程文件”打开所选资料。检查 Word、CSV、工作表、PDF 文字及本地补充说明。','真实材料'],
+['intent','智能输入','选择模板倾向、关注重点，使用生成的可编辑提示词。在开始前再手改一句。','文档意图'],
+['analysis','对话与执行','仅选一份材料开始。展开解析卡，核对名称及解析块数。草稿生成前不应出现已完成的报告生成卡。','实际状态'],
+['plan','策划并采用方案','首页提示词明确要求新增或调整一个章节；打开方案，核对模型的调整。未指定结构时沿用内置章节。','实际模型'],
+['chapter-rows','01 章节结构与材料','展开后逐行核对序号、可编辑标题和章节来源。改名后保存，移动或删除一章，再刷新核对顺序和覆盖数。有子章节时一起移动。','与原型逐行对照'],
+['document-standard-live','02 文档格式规范','切换两份 Word 样式模板，分别核对模板名、已启用规则、中文字号、行距和补充区域，再用导出 Word 的段落、表格做对照。','所选样式模板的实际配置'],
+['configuration','章节设置','在两个折叠面板下方打开章节设置，调整层级、编写重点和本节材料。保存并刷新，检查父节材料继承。','可编辑'],
+['coverage','材料覆盖与补充','给一节指定尚未绑定的必需文件名。点缺项定位该节，从库中补齐或上传文件，再次核对覆盖提示。','按文件名核对'],
+['plan-change','保存并重新生成受影响内容','先生成并手改一段，再只改另一节编写重点并生成。检查手改处及旧定稿。新版本生成的基线支持按节复用。','逐章生成'],
+['progress','执行进度、暂停与继续','采用复盘方案。点击暂停，在当前批次保存后刷新，再继续；检查已就绪小节数。','实际检查点'],
+['prompt','发送修改指令','选择报告正文及一个章节，要求精简第一段。展开前后对照；刷新，核对建议仍在、正文仍为原文。','实际模型'],
+['adopt','采用与放弃','采用建议后查看修改位置，再发一条指令并放弃。再次打开报告核对只有第一条生效。','修订控制'],
+['questions','上下文问答','在有草稿的会话询问表格和插图数量，核对回复和旧定稿内容。','真实计数'],
+['charts','转换图型','对有模拟图的报告发送“将第一幅模拟图改为折线图”，或点击图下的条形、雷达、折线、环形。采用后核对登记数字、模拟标识和图题。','四种模拟图型'],
+['trace','材料依据与定位','点击内容块的“材料依据”。原文摘编可定位到已记录的原文块；逐章新写的内容列出该节所绑定的材料。','按已有来源粒度'],
+['canvas','成果画布与查找','打开报告，搜索一段正文或一个表格值并定位。点击“按页查看”在右栏查看实际 Word 分页。','内容及分页'],
+['manual','报告审阅与手改','编辑段落、单元格或图题，保存并刷新，重新确认。核对 Word 中的人工作业。','可编辑'],
+['style-plan','模板管理 · 样式管理','从模板库直接打开独立编辑页，保存后返回原报告，将当前模板用于方案并展开文档格式规范。','工作台原生页面'],
+['content-plan','模板管理 · 内容管理','将已导入内容模板用于报告，逐项核对章节顺序和标题层级。在两章分别选材料，刷新后生成报告，核对导出 Word。','真实内容模板与逐章材料'],
+['export','Word、打印与版本','确认并下载 Word；查看历史定稿和 PDF。表宽为页面可用宽度的 100%。旧定稿可用“重排表格并导出 Word”生成新版。','真实文件'],
+['history','历史对话与恢复','从历史中搜索、打开会话，查看方案、指令记录与定稿。可重命名会话或删除测试会话。','本项目共享工作区'],
+['external','三个外部结果章节','检查第 4、6、8 章的固定模拟标识；两幅模拟图的数据来自文档样件。','固定模拟'],
+['upstream','原门户数据接口及专用过程产物','18087 的演训示例使用本地模拟场次和结果登记册。六份过程文件来自当前会话；可核对批次、原件版本、适用范围和章节覆盖。1578 仍独立提供服务。','外部数据模拟'],
+['full-trace','跨文件业务证据计算','本版保留文件或已有块位置；逐句业务证据、原型专用指标重算和真实行动建议没有接入。','业务能力有差异']
+];
+const key='omni-report-parity-v1';let saved={};try{saved=JSON.parse(localStorage.getItem(key)||'{}')||{}}catch{}
+const count=()=>document.querySelector('#count').textContent='已验收 '+rows.filter(r=>saved[r[0]]).length+' / '+rows.length;
+for(const [id,name,action,scope] of rows){const row=document.querySelector('#checks').insertRow(),box=document.createElement('input');box.type='checkbox';box.setAttribute('aria-label','已验收 '+name);box.checked=!!saved[id];box.onchange=()=>{saved[id]=box.checked;try{localStorage.setItem(key,JSON.stringify(saved))}catch{}count()};row.insertCell().append(box);for(const v of [name,action,scope])row.insertCell().textContent=v}
+count();
+</script></main></body></html>

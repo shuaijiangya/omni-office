@@ -1,5 +1,6 @@
 package cn.bugstack.application.external;
 
+import cn.bugstack.application.template.WordWorkspaceStores;
 import cn.bugstack.application.artifact.DiagramArtifactReference;
 import cn.bugstack.application.artifact.LocalDiagramArtifactStore;
 import cn.bugstack.application.artifact.ResolvedDiagramArtifact;
@@ -88,6 +89,11 @@ public final class ExternalDocumentToolApplication {
 
     public cn.bugstack.application.template.FileWordFormatTemplates wordFormats() { return wordFormats; }
 
+    private final cn.bugstack.application.template.FileWordContentTemplates wordContents;
+    public cn.bugstack.application.template.FileWordContentTemplates wordContents() { return wordContents; }
+    private final cn.bugstack.application.reportagent.AgentReports reportAgent;
+    public cn.bugstack.application.reportagent.AgentReports reportAgent() { return reportAgent; }
+
     public void bindWordFormat(JsonNode document) {
         if (document.path("layout").isObject()) wordFormats.bind((ObjectNode) document.get("layout"));
     }
@@ -159,8 +165,13 @@ public final class ExternalDocumentToolApplication {
             throw new IllegalArgumentException("artifact retention must be positive");
         }
         Path formats = root.resolve("word-style-templates");
+        var workspaceStore=WordWorkspaceStores.open(root,System.getenv());
+        this.wordContents = new cn.bugstack.application.template.FileWordContentTemplates(root.resolve("word-content-templates"), aiClient,workspaceStore);
         this.wordFormats = new cn.bugstack.application.template.FileWordFormatTemplates(formats,
-                sharedFormats == null ? formats : sharedFormats);
+                sharedFormats == null ? formats : sharedFormats,workspaceStore,
+                sharedFormats==null || sharedFormats.equals(formats)?workspaceStore:WordWorkspaceStores.forStyles(sharedFormats));
+        this.reportAgent=new cn.bugstack.application.reportagent.AgentReports(root.resolve("report-agent"),workspaceStore,wordFormats,wordContents,aiClient,
+                System.getenv("OMNI_OFFICE_REPORT_DOCUMENT_LIBRARY_URL"));
         this.diagramStore = new LocalDiagramArtifactStore(root.resolve("diagrams"), retention,
                 java.time.Clock.systemUTC());
         this.documents = new DocumentGenerationApplication(diagramStore);

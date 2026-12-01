@@ -8,11 +8,156 @@
   "servers": [{"url": "/"}],
   "security": [{"bearerAuth": []}, {"apiKeyAuth": []}],
   "paths": {
+    "/v1/word-reports/{reportId}/material-review": {"get":{"summary":"逐项查看当前草稿的资料缺项和可定位依据","operationId":"getReportMaterialReview","security":[{},{"bearerAuth":[]},{"apiKeyAuth":[]}],"parameters":[{"in":"path","name":"reportId","required":true,"schema":{"type":"string","format":"uuid"}}],"responses":{"200":{"description":"当前修订的核对清单","content":{"application/json":{"schema":{"$ref":"#/components/schemas/ReportMaterialReview"}}}},"403":{"$ref":"#/components/responses/Problem"},"404":{"$ref":"#/components/responses/Problem"},"500":{"$ref":"#/components/responses/Problem"}}},"post":{"summary":"补齐一个缺项并保存人工依据","operationId":"supplementReportMaterial","security":[{},{"bearerAuth":[]},{"apiKeyAuth":[]}],"parameters":[{"in":"path","name":"reportId","required":true,"schema":{"type":"string","format":"uuid"}}],"responses":{"200":{"description":"同一修订下的报告和核对清单","content":{"application/json":{"schema":{"$ref":"#/components/schemas/ReportMaterialUpdate"}}}},"400":{"$ref":"#/components/responses/Problem"},"403":{"$ref":"#/components/responses/Problem"},"404":{"$ref":"#/components/responses/Problem"},"409":{"$ref":"#/components/responses/Problem"},"413":{"$ref":"#/components/responses/Problem"},"422":{"$ref":"#/components/responses/Problem"},"500":{"$ref":"#/components/responses/Problem"},"503":{"$ref":"#/components/responses/Problem"}},"requestBody":{"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/ReportMaterialSupplement"}}}}}},
+    "/v1/word-reports": {"get":{"operationId":"listWordReports","summary":"列出当前租户的独立报告","security":[{},{"bearerAuth":[]},{"apiKeyAuth":[]}],"responses":{"200":{"description":"报告数据","content":{"application/json":{"schema":{"type":"object","properties":{"reports":{"type":"array","items":{"$ref":"#/components/schemas/WordReportSummary"}}},"required":["reports"]}}}},"400":{"$ref":"#/components/responses/Problem"},"403":{"$ref":"#/components/responses/Problem"},"404":{"$ref":"#/components/responses/Problem"},"409":{"$ref":"#/components/responses/Problem"},"413":{"$ref":"#/components/responses/Problem"},"422":{"$ref":"#/components/responses/Problem"},"500":{"$ref":"#/components/responses/Problem"},"503":{"$ref":"#/components/responses/Problem"}}},"post":{"operationId":"createWordReport","summary":"冻结来源文档的内容和样式并创建报告","security":[{},{"bearerAuth":[]},{"apiKeyAuth":[]}],"requestBody":{"required":true,"content":{"application/json":{"schema":{"type":"object","properties":{"sourceId":{"type":"string"},"name":{"type":"string"}},"required":["sourceId","name"]}}}},"responses":{"201":{"description":"报告数据","content":{"application/json":{"schema":{"$ref":"#/components/schemas/WordReportDetail"}}}},"400":{"$ref":"#/components/responses/Problem"},"403":{"$ref":"#/components/responses/Problem"},"404":{"$ref":"#/components/responses/Problem"},"409":{"$ref":"#/components/responses/Problem"},"413":{"$ref":"#/components/responses/Problem"},"422":{"$ref":"#/components/responses/Problem"},"500":{"$ref":"#/components/responses/Problem"},"503":{"$ref":"#/components/responses/Problem"}}}},
+    "/v1/word-reports/{reportId}": {"get":{"operationId":"readWordReport","summary":"继续编辑已保存的报告草稿","security":[{},{"bearerAuth":[]},{"apiKeyAuth":[]}],"parameters":[{"name":"reportId","in":"path","required":true,"description":"报告编号","schema":{"type":"string","format":"uuid"}}],"responses":{"200":{"description":"报告数据","content":{"application/json":{"schema":{"$ref":"#/components/schemas/WordReportDetail"}}}},"400":{"$ref":"#/components/responses/Problem"},"403":{"$ref":"#/components/responses/Problem"},"404":{"$ref":"#/components/responses/Problem"},"409":{"$ref":"#/components/responses/Problem"},"413":{"$ref":"#/components/responses/Problem"},"422":{"$ref":"#/components/responses/Problem"},"500":{"$ref":"#/components/responses/Problem"},"503":{"$ref":"#/components/responses/Problem"}}},"put":{"operationId":"saveWordReport","summary":"按修订号保存完整工作草稿","security":[{},{"bearerAuth":[]},{"apiKeyAuth":[]}],"parameters":[{"name":"reportId","in":"path","required":true,"description":"报告编号","schema":{"type":"string","format":"uuid"}}],"requestBody":{"required":true,"content":{"application/json":{"schema":{"type":"object","properties":{"expectedRevision":{"type":"integer"},"draft":{"$ref":"#/components/schemas/ReportDraft"}},"required":["expectedRevision","draft"]}}}},"responses":{"200":{"description":"报告数据","content":{"application/json":{"schema":{"$ref":"#/components/schemas/WordReportDetail"}}}},"400":{"$ref":"#/components/responses/Problem"},"403":{"$ref":"#/components/responses/Problem"},"404":{"$ref":"#/components/responses/Problem"},"409":{"$ref":"#/components/responses/Problem"},"413":{"$ref":"#/components/responses/Problem"},"422":{"$ref":"#/components/responses/Problem"},"500":{"$ref":"#/components/responses/Problem"},"503":{"$ref":"#/components/responses/Problem"}}}},
+    "/v1/word-reports/{reportId}/generate": {"post":{"operationId":"generateWordReportDraft","summary":"用已保存资料和策略生成所选章的待审正文和表格","security":[{},{"bearerAuth":[]},{"apiKeyAuth":[]}],"parameters":[{"name":"reportId","in":"path","required":true,"description":"报告编号","schema":{"type":"string","format":"uuid"}}],"requestBody":{"required":true,"content":{"application/json":{"schema":{"type":"object","properties":{"expectedRevision":{"type":"integer"}},"required":["expectedRevision"]}}}},"responses":{"200":{"description":"报告数据","content":{"application/json":{"schema":{"$ref":"#/components/schemas/WordReportDetail"}}}},"400":{"$ref":"#/components/responses/Problem"},"403":{"$ref":"#/components/responses/Problem"},"404":{"$ref":"#/components/responses/Problem"},"409":{"$ref":"#/components/responses/Problem"},"413":{"$ref":"#/components/responses/Problem"},"422":{"$ref":"#/components/responses/Problem"},"500":{"$ref":"#/components/responses/Problem"},"503":{"$ref":"#/components/responses/Problem"}}}},
+    "/v1/word-reports/{reportId}/versions": {"post":{"operationId":"publishWordReportVersion","summary":"将当前草稿生成可审阅的固定版本并预检","security":[{},{"bearerAuth":[]},{"apiKeyAuth":[]}],"parameters":[{"name":"reportId","in":"path","required":true,"description":"报告编号","schema":{"type":"string","format":"uuid"}}],"requestBody":{"required":true,"content":{"application/json":{"schema":{"type":"object","properties":{"expectedRevision":{"type":"integer"}},"required":["expectedRevision"]}}}},"responses":{"201":{"description":"报告数据","content":{"application/json":{"schema":{"$ref":"#/components/schemas/WordReportDetail"}}}},"400":{"$ref":"#/components/responses/Problem"},"403":{"$ref":"#/components/responses/Problem"},"404":{"$ref":"#/components/responses/Problem"},"409":{"$ref":"#/components/responses/Problem"},"413":{"$ref":"#/components/responses/Problem"},"422":{"$ref":"#/components/responses/Problem"},"500":{"$ref":"#/components/responses/Problem"},"503":{"$ref":"#/components/responses/Problem"}}}},
+    "/v1/word-reports/{reportId}/versions/{number}/preview.pdf": {"get":{"operationId":"previewWordReportVersion","summary":"预览指定版本 Word 的本机排版结果","security":[{},{"bearerAuth":[]},{"apiKeyAuth":[]}],"parameters":[{"name":"reportId","in":"path","required":true,"description":"报告编号","schema":{"type":"string","format":"uuid"}},{"name":"number","in":"path","required":true,"description":"从 1 开始的审阅版本","schema":{"type":"integer","minimum":1}}],"responses":{"200":{"description":"已定版文件","content":{"application/pdf":{"schema":{"type":"string","format":"binary"}}}},"400":{"$ref":"#/components/responses/Problem"},"403":{"$ref":"#/components/responses/Problem"},"404":{"$ref":"#/components/responses/Problem"},"409":{"$ref":"#/components/responses/Problem"},"413":{"$ref":"#/components/responses/Problem"},"422":{"$ref":"#/components/responses/Problem"},"500":{"$ref":"#/components/responses/Problem"},"503":{"$ref":"#/components/responses/Problem"}}}},
+    "/v1/word-reports/{reportId}/versions/{number}/document.docx": {"get":{"operationId":"downloadWordReportVersion","summary":"下载经过检查的指定版本 Word 原始字节","security":[{},{"bearerAuth":[]},{"apiKeyAuth":[]}],"parameters":[{"name":"reportId","in":"path","required":true,"description":"报告编号","schema":{"type":"string","format":"uuid"}},{"name":"number","in":"path","required":true,"description":"从 1 开始的审阅版本","schema":{"type":"integer","minimum":1}}],"responses":{"200":{"description":"已定版文件","content":{"application/vnd.openxmlformats-officedocument.wordprocessingml.document":{"schema":{"type":"string","format":"binary"}}}},"400":{"$ref":"#/components/responses/Problem"},"403":{"$ref":"#/components/responses/Problem"},"404":{"$ref":"#/components/responses/Problem"},"409":{"$ref":"#/components/responses/Problem"},"413":{"$ref":"#/components/responses/Problem"},"422":{"$ref":"#/components/responses/Problem"},"500":{"$ref":"#/components/responses/Problem"},"503":{"$ref":"#/components/responses/Problem"}}}},
     "/.well-known/oauth-protected-resource": {
       "get": {
         "operationId": "getOAuthProtectedResourceMetadata",
         "security": [],
         "responses": {"200": {"description": "OAuth 2.0 protected resource metadata"}, "404": {"$ref": "#/components/responses/Problem"}}
+      }
+    },
+    "/v1/word-content-templates": {
+      "get": {
+        "security":[{},{"bearerAuth":[]},{"apiKeyAuth":[]}], "operationId":"listWordContentTemplates",
+        "responses":{"200":{"description":"Saved templates with templateId, name and sectionCount"}}
+      }
+    },
+    "/v1/word-content-templates/import": {
+      "post": {
+        "security":[{},{"bearerAuth":[]},{"apiKeyAuth":[]}], "operationId":"importWordContentTemplate",
+        "parameters":[{"name":"fileName","in":"query","required":true,"schema":{"type":"string"}}],
+        "requestBody":{"required":true,"content":{
+          "application/vnd.openxmlformats-officedocument.wordprocessingml.document":{"schema":{"type":"string","format":"binary"}},
+          "application/msword":{"schema":{"type":"string","format":"binary"}}
+        }},
+        "responses":{"201":{"description":"Saved Word content template with source, frontMatter and ordered sections"},
+          "413":{"$ref":"#/components/responses/Problem"},"415":{"$ref":"#/components/responses/Problem"},
+          "422":{"$ref":"#/components/responses/Problem"}}
+      }
+    },
+    "/v1/word-content-templates/{id}": {
+      "delete": {
+        "security":[{},{"bearerAuth":[]},{"apiKeyAuth":[]}],"operationId":"deleteWordContentTemplate",
+        "parameters":[{"name":"id","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}],
+        "responses":{"204":{"description":"Deleted the document record, its stored Word source, formatting changes and previews."},"404":{"$ref":"#/components/responses/Problem"}}
+      },
+      "get": {
+        "security":[{},{"bearerAuth":[]},{"apiKeyAuth":[]}], "operationId":"getWordContentTemplate",
+        "parameters":[{"name":"id","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}],
+        "responses":{"200":{"description":"Ordered content and source pagination. The method identifies verified original pages, saved Word breaks or local layout. The preview endpoint returns physical page coordinates for the current rendition. paragraphStyles contains the saved revision and overrides keyed by original paragraph anchor. Each recognized heading, paragraph, table, row and cell has a styleRef into format.native.stories[word/document.xml].nodes. Each format.bindings text slot has its own styleRef. format.native contains original direct properties, named styles, defaults, sections and linked resources. source.sha256 identifies the immutable upload."},"404":{"$ref":"#/components/responses/Problem"}}
+      }
+    },
+    "/v1/word-content-templates/{id}/recognized-styles": {
+      "get": {
+        "operationId":"getWordContentRecognizedStyles",
+        "summary":"查询当前文档所选段落或单元格的生效样式",
+        "description":"传入段落锚点、完整单元格坐标，或同时传入两项。查询包含已经保存的局部修改，保留段内文字片段的混排。未匹配的位置返回空数组。",
+        "security":[{},{"bearerAuth":[]},{"apiKeyAuth":[]}],
+        "parameters":[
+          {"name":"id","in":"path","required":true,"schema":{"type":"string","format":"uuid"}},
+          {"name":"anchor","in":"query","description":"原文段落锚点","schema":{"type":"string","minLength":1},"example":"s0-b2"},
+          {"name":"table","in":"query","description":"查询单元格时与 row 和 column 同时传入","schema":{"type":"string","minLength":1},"example":"s0-b4"},
+          {"name":"row","in":"query","description":"从零开始的行号","schema":{"type":"integer","format":"int32","minimum":0},"example":0},
+          {"name":"column","in":"query","description":"从零开始的单元格逻辑起始列","schema":{"type":"integer","format":"int32","minimum":0},"example":1}
+        ],
+        "responses":{
+          "200":{"description":"同一识别版本的段落样式及单元格内各文字片段的样式，行字段沿用数据库视图名称。","content":{"application/json":{"schema":{
+            "type":"object","required":["documentId","revisionId","recognitionNo","styleRevision","paragraphs","runs","cellText"],
+            "properties":{
+              "documentId":{"type":"string","format":"uuid"},
+              "revisionId":{"type":"integer","format":"int64"},
+              "recognitionNo":{"type":"integer","minimum":1},
+              "styleRevision":{"type":"integer","minimum":0},
+              "runs":{"type":"array","items":{"type":"object"}},
+              "paragraphs":{"type":"array","items":{"type":"object","properties":{"plain_text":{"type":"string"},"named_style_id":{"type":"string","nullable":true}}}},
+              "cellText":{"type":"array","items":{"type":"object","properties":{"table_style_id":{"type":"string","nullable":true},"text_value":{"type":"string","nullable":true}}}}
+            }
+          }}}},
+          "400":{"$ref":"#/components/responses/Problem"},
+          "401":{"$ref":"#/components/responses/Problem"},
+          "403":{"$ref":"#/components/responses/Problem"},
+          "404":{"$ref":"#/components/responses/Problem"},
+          "500":{"$ref":"#/components/responses/Problem"},
+          "501":{"$ref":"#/components/responses/Problem"}
+        }
+      }
+    },
+    "/v1/word-content-templates/{id}/draft": {
+      "post": {
+        "security":[{},{"bearerAuth":[]},{"apiKeyAuth":[]}],"operationId":"draftContentTemplateReport",
+        "parameters":[{"name":"id","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}],
+        "requestBody":{"required":true,"content":{"application/json":{"schema":{"type":"object","required":["prompt"],"properties":{"prompt":{"type":"string","minLength":1},"facts":{"type":"object"}}}}}},
+        "responses":{"200":{"description":"Reviewable draft for the export endpoint. Includes sourceSha256, paragraphEdits and note. Section replacements use sectionEdits and new sibling chapters use addedChapters. Text-only drafts also include the native edits map."},"503":{"description":"Model unavailable or no usable draft"}}
+      }
+    },
+    "/v1/word-content-templates/{id}/preview": {
+      "get": {
+        "security":[{},{"bearerAuth":[]},{"apiKeyAuth":[]}],"operationId":"getWordPagePreview",
+        "parameters":[{"name":"id","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}],
+        "responses":{"200":{"description":"Physical PDF pageCount, per-anchor page ranges, layout method and current style revision."},"422":{"$ref":"#/components/responses/Problem"}}
+      }
+    },
+    "/v1/word-content-templates/{id}/preview.pdf": {
+      "get": {
+        "security":[{},{"bearerAuth":[]},{"apiKeyAuth":[]}],"operationId":"downloadWordPagePreview",
+        "parameters":[{"name":"id","in":"path","required":true,"schema":{"type":"string","format":"uuid"}},
+          {"name":"revision","in":"query","required":true,"schema":{"type":"integer","minimum":0}}],
+        "responses":{"200":{"description":"Fixed layout used by the chapter viewer","content":{"application/pdf":{"schema":{"type":"string","format":"binary"}}}},"409":{"$ref":"#/components/responses/Problem"}}
+      }
+    },
+    "/v1/word-content-templates/{id}/paragraph-style": {
+      "put": {
+        "security":[{},{"bearerAuth":[]},{"apiKeyAuth":[]}],"operationId":"setWordParagraphStyle",
+        "parameters":[{"name":"id","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}],
+        "requestBody":{"required":true,"content":{"application/json":{"schema":{"type":"object","required":["revision"],
+          "allOf":[{"oneOf":[{"required":["anchor"]},{"required":["table","row","column"]}]},{"oneOf":[{"required":["style"]},{"required":["patch"]},{"required":["reset"]}]}],
+          "properties":{"anchor":{"type":"string"},"table":{"type":"string"},"row":{"type":"integer","minimum":0},"column":{"type":"integer","minimum":0},"revision":{"type":"integer","minimum":0},
+            "patch":{"type":"object","description":"提交有变化的可编辑属性。null 清除该属性的局部修改；一个单元格内各直属段落保留其余属性。"},
+            "reset":{"type":"boolean","enum":[true],"description":"清除所选范围的全部局部样式修改。"},
+            "style":{"type":"object","description":"Replace direct overrides for this document paragraph. An empty object restores its source formatting.",
+              "additionalProperties":false,"properties":{
+                "eastAsia":{"type":"string"},"latin":{"type":"string"},"sizePt":{"type":"number","minimum":1,"maximum":1638,"multipleOf":0.5},
+                "bold":{"type":"boolean"},"italic":{"type":"boolean"},"color":{"type":"string","pattern":"^(auto|#[A-Fa-f0-9]{6})$"},"alignment":{"type":"string","enum":["left","center","right","both","distribute"]},
+                "spaceBeforePt":{"type":"number","minimum":0,"maximum":1584},"spaceAfterPt":{"type":"number","minimum":0,"maximum":1584},
+                "leftIndentChars":{"type":"number","minimum":-100,"maximum":100},"rightIndentChars":{"type":"number","minimum":-100,"maximum":100},
+                "specialIndent":{"type":"object","required":["mode"],"properties":{"mode":{"type":"string","enum":["none","firstLine","hanging"]},"chars":{"type":"number","minimum":0.01,"maximum":100}}},
+                "lineSpacing":{"type":"object","required":["rule","value"],"properties":{"rule":{"type":"string","enum":["auto","exact","atLeast"]},"value":{"type":"number","description":"Line multiple for auto, points otherwise."}}},
+                "keepNext":{"type":"boolean"},"keepLines":{"type":"boolean"},"pageBreakBefore":{"type":"boolean"},"widowControl":{"type":"boolean"}
+              }}
+          }}}}},
+        "responses":{"200":{"description":"The document's saved paragraphStyles object with revision and byAnchor."},
+          "400":{"$ref":"#/components/responses/Problem"},"409":{"$ref":"#/components/responses/Problem"}}
+      }
+    },
+    "/v1/word-content-templates/{id}/export": {
+      "post": {
+        "security":[{},{"bearerAuth":[]},{"apiKeyAuth":[]}],"operationId":"exportContentTemplateReport",
+        "parameters":[{"name":"id","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}],
+        "requestBody":{"required":true,"content":{"application/json":{"schema":{
+          "type":"object","required":["sourceSha256"],
+          "anyOf":[{"required":["edits"]},{"required":["paragraphEdits"]},{"required":["sectionEdits"]},{"required":["addedChapters"]}],
+          "properties":{
+            "sourceSha256":{"type":"string"},
+            "edits":{"type":"object","description":"Legacy native text-slot edits for text-only drafts.","additionalProperties":{"type":"string"}},
+            "paragraphEdits":{"type":"object","additionalProperties":{"type":"string"}},
+            "sectionEdits":{"type":"object","description":"Each key identifies a sectionTextGroups entry. Provide all final paragraphs in order. Omit anchor for a new paragraph.","additionalProperties":{"type":"array","items":{"type":"object","required":["text"],"properties":{"anchor":{"type":"string"},"text":{"type":"string"}}}}},
+            "addedChapters":{"type":"array","items":{"type":"object","required":["afterSection","title","paragraphs"],"properties":{"afterSection":{"type":"string","description":"Original heading anchor. The new heading follows this section and its descendants at the same outline level."},"title":{"type":"string","minLength":1},"paragraphs":{"type":"array","minItems":1,"items":{"type":"string","minLength":1}}}}}
+          }
+        }}}},
+        "responses":{"200":{"description":"DOCX with saved paragraph style overrides and requested text changes. The layout revision, when present, supplies the report base. Unmodified records use the source DOCX or the native conversion of a legacy DOC.","content":{"application/vnd.openxmlformats-officedocument.wordprocessingml.document":{"schema":{"type":"string","format":"binary"}}}},"400":{"$ref":"#/components/responses/Problem"}}
+      }
+    },
+    "/v1/word-content-templates/{id}/source": {
+      "get": {
+        "security":[{},{"bearerAuth":[]},{"apiKeyAuth":[]}], "operationId":"downloadWordContentSource",
+        "parameters":[{"name":"id","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}],
+        "responses":{"200":{"description":"Original Word upload, byte-for-byte"},"404":{"$ref":"#/components/responses/Problem"}}
       }
     },
     "/v1/word-style-templates": {
@@ -348,6 +493,18 @@
       "ValidationProblem": {"description": "Validation failed", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ValidationProblem"}}}}
     },
     "schemas": {
+      "ReportMaterialItem": {"type":"object","properties":{"id":{"type":"string"},"kind":{"type":"string","enum":["tableCell","fixedCell","tableTitle","sourceCell","paragraph","sectionLine","addedTitle","addedParagraph"]},"status":{"type":"string","enum":["missing","matched","manual","unverified"]},"section":{"type":"string"},"anchor":{"type":"string"},"entity":{"type":"string"},"label":{"type":"string"},"value":{"type":"string"},"tableIndex":{"type":"integer"},"rowIndex":{"type":"integer"},"columnIndex":{"type":"integer"},"lineIndex":{"type":"integer"},"tableAnchor":{"type":"string"},"evidence":{"type":"array","items":{"type":"object","properties":{"source":{"type":"string","enum":["chapter","shared","supplement"]},"label":{"type":"string"},"quote":{"type":"string"}},"required":["source","label","quote"]}},"contextEvidence":{"type":"array","items":{"type":"object","properties":{"source":{"type":"string","enum":["chapter","shared","supplement"]},"label":{"type":"string"},"quote":{"type":"string"}},"required":["source","label","quote"]},"description":"同一行实体在材料中的提及，与缺少字段自身的证据分别显示"},"chapterIndex":{"type":"integer"},"logicalColumn":{"type":"integer"},"paragraphAnchor":{"type":"string"},"fixedKey":{"type":"string"},"columnRequirement":{"type":"string","enum":["required","optional"],"description":"所选样行的列规则；旧方案未配置时省略"},"isDefect":{"type":"boolean","description":"此项代表一个必填单元格缺陷。一个格有多个占位符时仅首个缺项标为 true"}},"required":["id","kind","status","section","anchor","label","value","evidence"]},
+      "ReportMaterialReview": {"type":"object","properties":{"revision":{"type":"integer"},"missingCount":{"type":"integer"},"items":{"type":"array","items":{"$ref":"#/components/schemas/ReportMaterialItem"}},"defectCount":{"type":"integer","minimum":0,"description":"明确设为必填且仍缺值的单元格数，按样表、副本、数据行和逻辑列去重"}},"required":["revision","missingCount","items","defectCount"]},
+      "ReportMaterialSupplement": {"type":"object","properties":{"expectedRevision":{"type":"integer"},"targetId":{"type":"string","description":"从同一修订资料清单取得的缺项定位符"},"value":{"type":"string","minLength":1},"evidence":{"type":"string","description":"人工提供的依据或出处"}},"required":["expectedRevision","targetId","value"]},
+      "ReportMaterialUpdate": {"type":"object","properties":{"report":{"$ref":"#/components/schemas/WordReportDetail"},"review":{"$ref":"#/components/schemas/ReportMaterialReview"}},"required":["report","review"]},
+      "ReportStrategy": {"type":"object","properties":{"mode":{"type":"string","enum":["original","rewrite","fill","repeat"]},"material":{"type":"string"}},"required":["mode"]},
+      "ReportTable": {"type":"object","properties":{"title":{"type":"string"},"values":{"type":"object","additionalProperties":{"type":"string"}},"rows":{"type":"array","items":{"type":"array","items":{"type":"string"}}}},"required":["title","rows"]},
+      "ReportTablePlan": {"type":"object","properties":{"tableAnchor":{"type":"string"},"mode":{"type":"string","enum":["rows","tables"]},"manuallyEdited":{"type":"boolean","description":"人工调整表数据后置为真，再次生成将保留手改内容"},"templateRow":{"type":"integer","minimum":0},"endRow":{"type":"integer","minimum":0},"tables":{"type":"array","items":{"$ref":"#/components/schemas/ReportTable"}},"columnRequirements":{"type":"object","description":"使用重复样行可见单元格的零基 Word 逻辑起始列为键。必填与选填对本样表所有副本生效；删除键可恢复原缺项检查。","additionalProperties":{"type":"string","enum":["required","optional"]},"example":{"1":"required"}}},"required":["tableAnchor","mode","templateRow","tables"]},
+      "ReportDraft": {"type":"object","properties":{"prompt":{"type":"string"},"materials":{"type":"string"},"strategies":{"type":"object","additionalProperties":{"$ref":"#/components/schemas/ReportStrategy"}},"paragraphEdits":{"type":"object","additionalProperties":{"type":"string"}},"sectionEdits":{"type":"object","additionalProperties":{"type":"array","items":{"type":"object","properties":{"anchor":{"type":"string"},"text":{"type":"string"}},"required":["text"]}}},"paragraphStyles":{"type":"object","properties":{"byAnchor":{"type":"object","additionalProperties":{"type":"object"}}},"required":["byAnchor"]},"addedChapters":{"type":"array","items":{"type":"object","properties":{"afterSection":{"type":"string"},"title":{"type":"string"},"paragraphs":{"type":"array","items":{"type":"string"}}},"required":["afterSection","title","paragraphs"]}},"tablePlans":{"type":"array","items":{"$ref":"#/components/schemas/ReportTablePlan"}},"note":{"type":"string"}},"required":["prompt","materials","strategies","paragraphEdits","sectionEdits","paragraphStyles","addedChapters","tablePlans"]},
+      "ReportIssue": {"type":"object","properties":{"code":{"type":"string"},"section":{"type":"string"},"anchor":{"type":"string"},"message":{"type":"string"},"origin":{"type":"string","enum":["source","generated","report"]},"severity":{"type":"string","enum":["warning","error"]},"tableIndex":{"type":"integer","minimum":0,"description":"样表缺陷的零基坐标"},"rowIndex":{"type":"integer","minimum":0,"description":"样表缺陷的零基坐标"},"columnIndex":{"type":"integer","minimum":0,"description":"样表缺陷的零基坐标"},"logicalColumn":{"type":"integer","minimum":0,"description":"样表缺陷的零基坐标"}},"required":["code","section","anchor","message","origin","severity"]},
+      "ReviewedReportVersion": {"type":"object","properties":{"number":{"type":"integer"},"draftRevision":{"type":"integer"},"sha256":{"type":"string"},"pageCount":{"type":"integer"},"downloadable":{"type":"boolean"},"createdAt":{"type":"string"},"changedSections":{"type":"array","items":{"type":"string"}},"issues":{"type":"array","items":{"$ref":"#/components/schemas/ReportIssue"}},"columnDefectCount":{"type":"integer","minimum":0,"description":"定版时冻结的必填列缺陷数。旧版本无此字段"}},"required":["number","draftRevision","sha256","pageCount","downloadable","createdAt","changedSections","issues"]},
+      "WordReportSummary": {"type":"object","properties":{"id":{"type":"string"},"sourceId":{"type":"string"},"name":{"type":"string"},"revision":{"type":"integer"},"versionCount":{"type":"integer"}},"required":["id","sourceId","name","revision","versionCount"]},
+      "WordReportDetail": {"type":"object","properties":{"id":{"type":"string"},"sourceId":{"type":"string"},"name":{"type":"string"},"revision":{"type":"integer"},"pendingGeneration":{"type":"boolean"},"sourceRecord":{"type":"object"},"draft":{"$ref":"#/components/schemas/ReportDraft"},"versions":{"type":"array","items":{"$ref":"#/components/schemas/ReviewedReportVersion"}}},"required":["id","sourceId","name","revision","pendingGeneration","sourceRecord","draft","versions"]},
       "WordFormatTemplate": {
         "type": "object", "required": ["name","rules"],
         "properties": {

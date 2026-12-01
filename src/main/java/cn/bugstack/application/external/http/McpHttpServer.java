@@ -330,8 +330,13 @@ public final class McpHttpServer implements AutoCloseable {
         server.createContext("/v1/source-documents", observed("source_documents", this::handleSourceDocumentUpload));
         server.createContext("/v1/generation-jobs", observed("generation_jobs", this::handleGenerationJobs));
         server.createContext("/word-style-templates", observed("word_style_editor", this::wordStyleEditor));
-        server.createContext("/v1/word-style-templates", observed("word_style_templates", this::wordFormatTemplates));
-        server.createContext("/v1/document-specs/word-styles", observed("word_styles", this::wordStyles));
+        server.createContext("/word-content-templates", observed("word_content_editor", this::wordStyleEditor));
+        server.createContext("/report-agent", observed("report_agent_ui", this::agentPage));
+        server.createContext("/v1/report-agent", observed("report_agent",publicWorkspace("GET, POST, PUT, DELETE",this::agentApi)));
+        server.createContext("/v1/word-content-templates", observed("word_content_templates", publicWorkspace("GET, POST, PUT, DELETE", this::wordContentTemplates)));
+        server.createContext("/v1/word-reports", observed("word_reports", publicWorkspace("GET, POST, PUT", this::wordReports)));
+        server.createContext("/v1/word-style-templates", observed("word_style_templates", publicWorkspace("GET, POST, PUT, DELETE", this::wordFormatTemplates)));
+        server.createContext("/v1/document-specs/word-styles", observed("word_styles", publicWorkspace("GET", this::wordStyles)));
         server.createContext("/v1/document-specs/validate", observed("document_validation",
                 this::handleDocumentValidation));
         server.createContext("/v1/templates", observed("template_validation", this::handleTemplateValidation));
@@ -350,8 +355,13 @@ public final class McpHttpServer implements AutoCloseable {
         server.setExecutor(httpExecutor);
     }
 
+    // Build the native Word defaults on the startup thread. A first export and a catalog
+    // request can otherwise enter the Word library's class initializers concurrently.
+    private JsonNode editorFormatCatalog;
+
     /** 启动 HTTP、Webhook 投递和工件维护任务。 */
     public void start() {
+        editorFormatCatalog = cn.bugstack.office.docx.style.FormFormatStandard.editorCatalog();
         tenants.recoverPersistedGenerationJobs(clock.instant());
         if (webhookDispatcher != null) webhookDispatcher.start();
         server.start();
@@ -1294,6 +1304,17 @@ public final class McpHttpServer implements AutoCloseable {
         return value;
     }
 
+    private int requiredIndex(HttpExchange exchange, String name) {
+        String value = requiredQuery(exchange, name);
+        try {
+            int index = Integer.parseInt(value);
+            if (index >= 0) return index;
+        } catch (NumberFormatException ignored) {
+            // Report the same parameter error for non-integers and indices outside the supported range.
+        }
+        throw new IllegalArgumentException(name + " 必须是从 0 开始的整数");
+    }
+
     private String queryValue(String query, String name) {
         if (query == null || query.isBlank()) return null;
         for (String item : query.split("&")) {
@@ -1345,17 +1366,97 @@ public final class McpHttpServer implements AutoCloseable {
         return value;
     }
 
+    private void agentPage(HttpExchange exchange) throws IOException {
+        String path=exchange.getRequestURI().getPath();
+        if(!exchange.getRequestMethod().equals("GET")) {sendText(exchange,405,"method not allowed");return;}
+        if(path.equals("/report-agent")){
+            String query=exchange.getRequestURI().getRawQuery();
+            exchange.getResponseHeaders().set("Location","/report-agent/"+(query==null?"":"?"+query));
+            responseStatus.set(302);exchange.sendResponseHeaders(302,-1);exchange.close();return;
+        }
+        if(!path.matches("/report-agent/(?:index\\.html|acceptance\\.html|app\\.css|library\\.css|workflow\\.js|exercise\\.js|template-plan\\.js|app\\.js)?")){sendText(exchange,404,"not found");return;}
+        String file=path.endsWith("/")?path+"index.html":path;
+        try(var in=getClass().getResourceAsStream(file)){
+            if(in==null){sendText(exchange,404,"not found");return;}
+            byte[] bytes=in.readAllBytes();
+            String mime=file.endsWith(".html")?"text/html":file.endsWith(".js")?"text/javascript":"text/css";
+            exchange.getResponseHeaders().set("Content-Type",mime+"; charset=utf-8");
+            exchange.getResponseHeaders().set("Cache-Control","no-cache");
+            responseStatus.set(200);exchange.sendResponseHeaders(200,bytes.length);
+            try(var out=exchange.getResponseBody()){out.write(bytes);}
+        }
+    }
+
+    private void agentApi(HttpExchange exchange) throws IOException {
+        requestsTotal.incrementAndGet();
+        String path=exchange.getRequestURI().getPath().substring("/v1/report-agent".length()), method=exchange.getRequestMethod();
+        var identity=wordFormatIdentity(exchange,method.equals("GET")?"templates:read":"templates:write");
+        if(identity==null || !allow(identity,exchange))return;
+        boolean limited=!method.equals("GET");
+        if(limited && !concurrency.tryAcquire()){sendProblem(exchange,503,"REPORT_BUSY","报告服务正忙，请稍后重试");return;}
+        try {
+            var agent=tenants.require(identity.getTenantId()).reportAgent();
+            exchange.getResponseHeaders().set("Cache-Control","no-store");
+            if(method.equals("POST") && path.equals("/materials")){
+                String filename=requiredQuery(exchange,"filename");
+                sendJson(exchange,201,agent.upload(filename,readBounded(exchange.getRequestBody(),ExternalDocumentToolApplication.MAX_SOURCE_UPLOAD_BYTES)));
+                return;
+            }
+            JsonNode body=mapper.createObjectNode();
+            if(method.equals("PUT") || method.equals("POST") || method.equals("DELETE")){
+                String contentType=exchange.getRequestHeaders().getFirst("Content-Type");
+                if(contentType==null || !contentType.toLowerCase(java.util.Locale.ROOT).startsWith("application/json")){
+                    sendProblem(exchange,415,"JSON_REQUIRED","请提交 JSON 数据");return;
+                }
+                int limit=method.equals("PUT")?48*1024*1024:config.getMaxRequestBytes();
+                body=mapper.readTree(readBounded(exchange.getRequestBody(),limit));
+                if(body==null || !body.isObject())throw new IllegalArgumentException("需要 JSON 对象");
+            }
+            var result=cn.bugstack.application.reportagent.AgentRoutes.dispatch(agent,path,method,body);
+            if(result.file==null){sendJson(exchange,result.status,result.json);return;}
+            boolean pdf=path.endsWith(".pdf");
+            boolean workbook=path.endsWith(".xlsx");
+            exchange.getResponseHeaders().set("Content-Type",pdf?"application/pdf":workbook?"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet":ExternalDocumentToolApplication.DOCX_MEDIA_TYPE);
+            String filename=path.contains("/artifacts/")?path.substring(path.lastIndexOf('/')+1):pdf?"report.pdf":"report.docx";
+            String disposition=(pdf?"inline":"attachment")+"; filename=\""+filename+"\"";
+            String artifactName=cn.bugstack.application.reportagent.AgentRoutes.artifactFilename(path);
+            if(artifactName!=null)disposition+="; filename*=UTF-8''"+java.net.URLEncoder.encode(artifactName,java.nio.charset.StandardCharsets.UTF_8);
+            exchange.getResponseHeaders().set("Content-Disposition",disposition);
+            responseStatus.set(200);exchange.sendResponseHeaders(200,result.file.length);
+            try(var out=exchange.getResponseBody()){out.write(result.file);}
+        }catch(PayloadTooLargeException e){sendProblem(exchange,413,"TOO_LARGE","材料或正文超过大小上限");
+        }catch(com.fasterxml.jackson.core.JsonProcessingException e){sendProblem(exchange,400,"INVALID_JSON","无法识别 JSON 格式");
+        }catch(java.nio.file.NoSuchFileException e){sendProblem(exchange,404,"NOT_FOUND","没有找到对应材料、报告或版本");
+        }catch(java.util.ConcurrentModificationException e){sendProblem(exchange,409,"REVISION_CONFLICT",e.getMessage());
+        }catch(IllegalArgumentException e){sendProblem(exchange,422,"INVALID_REPORT",safeMessage(e));
+        }catch(cn.bugstack.application.ai.ModelTimeoutException e){
+            sendProblem(exchange,504,"REPORT_MODEL_TIMEOUT","模型摘编超时，可以从当前报告方案重新生成。");
+        }catch(IllegalStateException e){sendProblem(exchange,503,"REPORT_UNAVAILABLE",safeMessage(e));
+        }catch(IOException e){
+            if(responseStatus.get()!=null && responseStatus.get()==200)throw e;
+            java.util.logging.Logger.getLogger(getClass().getName()).log(java.util.logging.Level.WARNING,"Report agent I/O failure",e);
+            sendProblem(exchange,422,"REPORT_IO","无法解析材料或完成报告排版");
+        }finally{if(limited)concurrency.release();}
+    }
+
     private void wordStyleEditor(HttpExchange exchange) throws IOException {
         String path = exchange.getRequestURI().getPath();
-        if (!"/word-style-templates".equals(path) && !"/word-style-templates/editor.js".equals(path)) {
+        boolean content = path.startsWith("/word-content-templates");
+        String page = content ? "/word-content-templates" : "/word-style-templates";
+        boolean stylesheet = content && (page + "/workspace.css").equals(path);
+        boolean viewer=content && java.util.Set.of(page+"/pages.js",page+"/reports.js",page+"/recognized.html",page+"/agent-links.js",
+                page+"/recognized.js",page+"/pdf/pdf.min.mjs",page+"/pdf/pdf.worker.min.mjs").contains(path);
+        if (!page.equals(path) && !(page + "/editor.js").equals(path) && !stylesheet && !viewer) {
             sendText(exchange, 404, "not found"); return;
         }
         if (!"GET".equals(exchange.getRequestMethod())) { sendText(exchange, 405, "method not allowed"); return; }
-        boolean script = path.endsWith(".js");
-        String resource = "/word-styles/editor/" + (script ? "editor.js" : "index.html");
+        boolean script = path.endsWith(".js") || path.endsWith(".mjs");
+        String filename = page.equals(path) ? "index.html" : path.substring(page.length()+1);
+        String mime = stylesheet ? "text/css" : script ? "text/javascript" : "text/html";
+        String resource = (content ? "/word-content/" : "/word-styles/editor/") + filename;
         try (InputStream in = McpHttpServer.class.getResourceAsStream(resource)) {
             byte[] bytes = java.util.Objects.requireNonNull(in).readAllBytes();
-            exchange.getResponseHeaders().set("Content-Type", (script ? "text/javascript" : "text/html") + "; charset=utf-8");
+            exchange.getResponseHeaders().set("Content-Type", mime + "; charset=utf-8");
             exchange.getResponseHeaders().set("Cache-Control", "no-cache");
             responseStatus.set(200);
             exchange.sendResponseHeaders(200, bytes.length);
@@ -1363,9 +1464,232 @@ public final class McpHttpServer implements AutoCloseable {
         }
     }
 
+    /**
+     * 处理报告草稿、定版、预览与下载。原件和报告使用同一浏览器身份及租户边界；
+     * 下载只读取已发布的文件，模型不可用时仍可下载已有审阅版。
+     * @param exchange 已由观测中间件接管的 HTTP 请求
+     * @throws IOException 客户端断连或协议响应无法写入
+     */
+    private void wordReports(HttpExchange exchange) throws IOException {
+        requestsTotal.incrementAndGet();
+        String path=exchange.getRequestURI().getPath(), base="/v1/word-reports";
+        String suffix=path.substring(base.length());
+        if (!suffix.matches("(?:/[a-f0-9-]{36}(?:/(?:generate|material-review|versions(?:/[1-9][0-9]{0,8}/(?:preview\\.pdf|document\\.docx))?))?)?")) {
+            sendProblem(exchange,404,"REPORT_ENDPOINT_NOT_FOUND","报告地址不存在"); return;
+        }
+        String method=exchange.getRequestMethod();
+        String[] parts=suffix.split("/");
+        boolean collection=suffix.isEmpty(), detail=parts.length==2, artifact=parts.length==5;
+        boolean materialReview=parts.length==3 && "material-review".equals(parts[2]);
+        String allowed=collection || materialReview?"GET, POST":detail?"GET, PUT":artifact?"GET":"POST";
+        if (!java.util.Arrays.asList(allowed.split(", ")).contains(method)) {
+            exchange.getResponseHeaders().set("Allow",allowed);
+            sendProblem(exchange,405,"METHOD_NOT_ALLOWED","此地址不支持当前操作"); return;
+        }
+        boolean get="GET".equals(method);
+        var identity=wordFormatIdentity(exchange,get?"templates:read":"templates:write");
+        if (identity==null || !allow(identity,exchange)) return;
+        boolean expensive=materialReview || (!get && !detail);
+        if (expensive && !concurrency.tryAcquire()) { sendProblem(exchange,503,"REPORT_BUSY","正在处理其他报告，请稍后重试");return; }
+        try {
+            var reports=tenants.require(identity.getTenantId()).wordContents().reports();
+            exchange.getResponseHeaders().set("Cache-Control","no-store");
+            if (artifact) {
+                boolean pdf="preview.pdf".equals(parts[4]);
+                var file=reports.artifact(parts[1],Integer.parseInt(parts[3]),pdf);
+                exchange.getResponseHeaders().set("Content-Type",pdf?"application/pdf":ExternalDocumentToolApplication.DOCX_MEDIA_TYPE);
+                if (!pdf) exchange.getResponseHeaders().set("Content-Disposition","attachment; filename=\"report-v"+parts[3]+".docx\"");
+                try (var channel=java.nio.channels.FileChannel.open(file)) {
+                    responseStatus.set(200);
+                    exchange.sendResponseHeaders(200,channel.size());
+                    try (var out=exchange.getResponseBody()) { java.nio.channels.Channels.newInputStream(channel).transferTo(out); }
+                }
+            } else if (get && materialReview) {
+                sendJson(exchange,200,reports.materialReview(parts[1]));
+            } else if (get) {
+                sendJson(exchange,200,collection?mapper.createObjectNode().set("reports",reports.list()):reports.read(parts[1]));
+            } else {
+                JsonNode body=readJsonBody(exchange);
+                if(body==null) return;
+                if(!body.isObject()) throw new IllegalArgumentException("请求应为 JSON 对象");
+                if(collection) sendJson(exchange,201,reports.create(body.path("sourceId").asText(),body.path("name").asText()));
+                else if(detail) sendJson(exchange,200,reports.save(parts[1],body));
+                else if(materialReview) sendJson(exchange,200,reports.supplementMaterial(parts[1],body));
+                else if("generate".equals(parts[2])) sendJson(exchange,200,reports.generate(parts[1],body));
+                else sendJson(exchange,201,reports.publish(parts[1],body));
+            }
+        } catch (PayloadTooLargeException e) {
+            sendProblem(exchange,413,"REPORT_REQUEST_TOO_LARGE","提交的报告资料过大");
+        } catch (com.fasterxml.jackson.core.JsonProcessingException e) {
+            sendProblem(exchange,400,"REPORT_INVALID_JSON","请求必须是有效的 JSON");
+        } catch (java.util.ConcurrentModificationException e) {
+            sendProblem(exchange,409,"REPORT_REVISION_CONFLICT",e.getMessage());
+        } catch (java.nio.file.NoSuchFileException e) {
+            sendProblem(exchange,404,"REPORT_NOT_FOUND","指定的原件、报告或版本不存在");
+        } catch (IllegalArgumentException e) {
+            sendProblem(exchange,422,"REPORT_INVALID_INPUT",safeMessage(e));
+        } catch (IllegalStateException e) {
+            java.util.logging.Logger.getLogger(getClass().getName()).log(java.util.logging.Level.WARNING,"报告生成或快照校验失败",e);
+            sendProblem(exchange,503,"REPORT_GENERATION_UNAVAILABLE","暂时无法生成，请核对模型配置、资料和所选样表后重试");
+        } catch (IOException e) {
+            java.util.logging.Logger.getLogger(getClass().getName()).log(java.util.logging.Level.WARNING,"报告文件读写或排版失败",e);
+            if(responseStatus.get()!=null && responseStatus.get()==200 && artifact) throw e;
+            sendProblem(exchange,500,"REPORT_STORAGE_FAILED","报告文件读取、保存或排版失败");
+        } finally { if(expensive) concurrency.release(); }
+    }
+
+    private void wordContentTemplates(HttpExchange exchange) throws IOException {
+        requestsTotal.incrementAndGet();
+        String base = "/v1/word-content-templates";
+        String path = exchange.getRequestURI().getPath();
+        String method = exchange.getRequestMethod();
+        boolean upload = path.equals(base + "/import");
+        boolean report = path.matches(base + "/[a-f0-9-]{36}/(export|draft)");
+        boolean style=path.matches(base+"/[a-f0-9-]{36}/paragraph-style");
+        boolean preview=path.matches(base+"/[a-f0-9-]{36}/preview(\\.pdf)?");
+        boolean delete="DELETE".equals(method) && path.matches(base+"/[a-f0-9-]{36}");
+        if (!delete && !(style ? "PUT" : upload || report ? "POST" : "GET").equals(method)) { sendText(exchange, 405, "method not allowed"); return; }
+        RequestIdentity identity = wordFormatIdentity(exchange, upload || style || delete ? "templates:write" : "templates:read");
+        if (identity == null || !allow(identity, exchange)) return;
+        var library = tenants.require(identity.getTenantId()).wordContents();
+        if (path.matches(base + "/[a-f0-9-]{36}/recognized-styles")) {
+            exchange.getResponseHeaders().set("Cache-Control", "no-store");
+            String id = path.substring(base.length() + 1, path.lastIndexOf('/'));
+            ObjectNode result;
+            try {
+                String query = exchange.getRequestURI().getRawQuery();
+                String anchor = queryValue(query, "anchor"), table = queryValue(query, "table");
+                if (anchor != null && anchor.isBlank() || table != null && table.isBlank()
+                        || anchor == null && table == null)
+                    throw new IllegalArgumentException("请选择段落或表格单元格");
+                if (table == null && (queryValue(query,"row") != null || queryValue(query,"column") != null))
+                    throw new IllegalArgumentException("指定行列时需要表格锚点");
+                result = library.recognitionStyles(id, anchor, table, table == null ? 0 : requiredIndex(exchange,"row"),
+                        table == null ? 0 : requiredIndex(exchange,"column"));
+            } catch (IllegalArgumentException e) {
+                sendProblem(exchange, 400, "INVALID_STYLE_QUERY", safeMessage(e));
+                return;
+            } catch (java.nio.file.NoSuchFileException e) {
+                sendProblem(exchange, 404, "RECOGNITION_NOT_FOUND", "找不到该内容模板的识别记录");
+                return;
+            } catch (UnsupportedOperationException e) {
+                sendProblem(exchange, 501, "STYLE_QUERY_UNSUPPORTED", "当前存储提供方不支持查询识别样式");
+                return;
+            } catch (IOException e) {
+                java.util.logging.Logger.getLogger(getClass().getName()).log(java.util.logging.Level.WARNING, "识别样式读取失败", e);
+                sendProblem(exchange, 500, "STYLE_QUERY_FAILED", "无法读取已存储的识别样式");
+                return;
+            }
+            sendJson(exchange, 200, result);
+            return;
+        }
+        if(style || preview) {
+            String id=path.substring(base.length()+1,base.length()+37);
+            if(!concurrency.tryAcquire()) { sendProblem(exchange,503,"PREVIEW_BUSY","正在处理其他文档，请稍后重试");return; }
+            try {
+                exchange.getResponseHeaders().set("Cache-Control","no-store");
+                if(style) {
+                    JsonNode request=readJsonBody(exchange);
+                    if(request!=null) sendJson(exchange,200,library.saveParagraphStyle(id,request));
+                } else if(path.endsWith(".pdf")) {
+                    String revision=queryValue(exchange.getRequestURI().getRawQuery(),"revision");
+                    byte[] bytes=library.previewPdf(id,Integer.parseInt(revision));
+                    exchange.getResponseHeaders().set("Content-Type","application/pdf");
+                    responseStatus.set(200);
+                    exchange.sendResponseHeaders(200,bytes.length);
+                    try(var out=exchange.getResponseBody()) { out.write(bytes); }
+                } else sendJson(exchange,200,library.preview(id));
+            } catch(java.util.ConcurrentModificationException e) {
+                sendProblem(exchange,409,"STYLE_CONFLICT",e.getMessage());
+            } catch(java.nio.file.NoSuchFileException e) {
+                sendProblem(exchange,404,"TEMPLATE_NOT_FOUND","内容模板不存在");
+            } catch(PayloadTooLargeException e) {
+                sendText(exchange,413,"request body is too large");
+            } catch(com.fasterxml.jackson.core.JsonProcessingException e) {
+                sendProblem(exchange,400,"INVALID_PARAGRAPH_STYLE","请求必须是有效的 JSON");
+            } catch(IllegalArgumentException e) {
+                sendProblem(exchange,400,"INVALID_PARAGRAPH_STYLE",safeMessage(e));
+            } catch(IOException e) {
+                java.util.logging.Logger.getLogger(McpHttpServer.class.getName()).log(java.util.logging.Level.WARNING,"Document preview failed",e);
+                sendProblem(exchange,422,"PREVIEW_UNAVAILABLE","未能处理此版面，可切换到章节内容查看原文");
+            } finally { concurrency.release(); }
+            return;
+        }
+        if (report) {
+            if (!concurrency.tryAcquire()) { sendProblem(exchange, 503, "REPORT_BUSY", "正在处理其他报告，请稍后重试"); return; }
+            try {
+                JsonNode request = readJsonBody(exchange);
+                if (request == null) return;
+                String id = path.substring(base.length()+1, base.length()+37);
+                if (path.endsWith("/draft")) {
+                    sendJson(exchange, 200, library.draft(id, request));
+                } else {
+                    byte[] bytes = library.export(id, request);
+                    exchange.getResponseHeaders().set("Content-Type", ExternalDocumentToolApplication.DOCX_MEDIA_TYPE);
+                    exchange.getResponseHeaders().set("X-Word-Format-Check", "matched");
+                    exchange.getResponseHeaders().set("Content-Disposition", "attachment; filename=\"report.docx\"");
+                    exchange.getResponseHeaders().set("Cache-Control", "no-store");
+                    responseStatus.set(200);
+                    exchange.sendResponseHeaders(200, bytes.length);
+                    try (var out = exchange.getResponseBody()) { out.write(bytes); }
+                }
+            } catch (PayloadTooLargeException e) {
+                sendText(exchange, 413, "request body is too large");
+            } catch (com.fasterxml.jackson.core.JsonProcessingException e) {
+                sendProblem(exchange, 400, "INVALID_REPORT_DRAFT", "请求必须是有效的 JSON");
+            } catch (java.nio.file.NoSuchFileException e) {
+                sendProblem(exchange, 404, "TEMPLATE_NOT_FOUND", "内容模板不存在");
+            } catch (IllegalArgumentException e) {
+                sendProblem(exchange, 400, "INVALID_REPORT_DRAFT", safeMessage(e));
+            } catch (IllegalStateException e) {
+                sendProblem(exchange, 503, "DRAFT_UNAVAILABLE", safeMessage(e));
+            } finally { concurrency.release(); }
+            return;
+        }
+        if (upload) {
+            String mediaType = wordUploadMediaType(exchange);
+            if (mediaType == null) return;
+            if (!concurrency.tryAcquire()) { sendProblem(exchange, 503, "UPLOAD_BUSY", "正在处理其他文档，请稍后重试"); return; }
+            try {
+                String name = queryValue(exchange.getRequestURI().getRawQuery(), "fileName");
+                byte[] bytes = readBounded(exchange.getRequestBody(), ExternalDocumentToolApplication.MAX_SOURCE_UPLOAD_BYTES);
+                String extension = ExternalDocumentToolApplication.DOC_MEDIA_TYPE.equals(mediaType) ? ".doc" : ".docx";
+                sendJson(exchange, 201, library.importWord(name, extension, bytes));
+            } catch (PayloadTooLargeException e) {
+                sendProblem(exchange, 413, "SOURCE_TOO_LARGE", "Word 文件不能超过 25 MiB");
+            } catch (IllegalArgumentException e) {
+                sendProblem(exchange, 422, "INVALID_WORD_CONTENT", e.getMessage());
+            } finally { concurrency.release(); }
+            return;
+        }
+        if (base.equals(path)) { sendJson(exchange, 200, mapper.createObjectNode().set("templates", library.list())); return; }
+        if (!path.matches(base + "/[a-f0-9-]{36}(/source)?")) { sendText(exchange, 404, "not found"); return; }
+        String id = path.substring(base.length() + 1, base.length() + 37);
+        try {
+            if (delete) {
+                library.delete(id);
+                responseStatus.set(204);
+                exchange.sendResponseHeaders(204, -1);
+                return;
+            }
+            if (!path.endsWith("/source")) { sendJson(exchange, 200, library.read(id)); return; }
+            var source = library.source(id);
+            boolean binary = source.toString().endsWith(".doc");
+            exchange.getResponseHeaders().set("Content-Type", binary ? ExternalDocumentToolApplication.DOC_MEDIA_TYPE
+                    : ExternalDocumentToolApplication.DOCX_MEDIA_TYPE);
+            exchange.getResponseHeaders().set("Content-Disposition", "attachment; filename=" + source.getFileName());
+            try (var input = java.nio.channels.FileChannel.open(source)) {
+                responseStatus.set(200);
+                exchange.sendResponseHeaders(200, input.size());
+                try (var out = exchange.getResponseBody()) { java.nio.channels.Channels.newInputStream(input).transferTo(out); }
+            }
+        } catch (java.nio.file.NoSuchFileException | IllegalArgumentException e) {
+            sendProblem(exchange, 404, "TEMPLATE_NOT_FOUND", "内容模板不存在");
+        }
+    }
+
     private void wordFormatTemplates(HttpExchange exchange) throws IOException {
         requestsTotal.incrementAndGet();
-        if (!validOrigin(exchange) && !sameOrigin(exchange)) { sendText(exchange, 403, "invalid Origin"); return; }
         String base = "/v1/word-style-templates";
         String path = exchange.getRequestURI().getPath();
         if (path.matches(base + "/[A-Za-z0-9-]+/export")) {
@@ -1419,10 +1743,54 @@ public final class McpHttpServer implements AutoCloseable {
     }
 
     private RequestIdentity wordFormatIdentity(HttpExchange exchange, String scope) throws IOException {
-        Headers headers = exchange.getRequestHeaders();
-        if (headers.getFirst("Authorization") == null && headers.getFirst("X-API-Key") == null)
-            return PUBLIC_BROWSER;
+        if (!hasWorkspaceCredentials(exchange)) return PUBLIC_BROWSER;
         return authenticate(exchange, scope);
+    }
+
+    private static boolean hasWorkspaceCredentials(HttpExchange exchange) {
+        Headers headers = exchange.getRequestHeaders();
+        return headers.containsKey("Authorization") || headers.containsKey("X-API-Key");
+    }
+
+    private HttpHandler publicWorkspace(String methods, HttpHandler handler) {
+        return exchange -> {
+            Headers request = exchange.getRequestHeaders(), response = exchange.getResponseHeaders();
+            response.add("Vary", "Origin, Authorization, X-API-Key");
+            String origin = request.getFirst("Origin");
+            if (origin != null) {
+                boolean trusted = sameOrigin(exchange) || validOrigin(exchange);
+                if (!trusted && (hasWorkspaceCredentials(exchange) || !isWebOrigin(origin))) {
+                    sendProblem(exchange,403,"INVALID_ORIGIN","请求来源无效");
+                    return;
+                }
+                response.set("Access-Control-Allow-Origin", "*");
+                response.set("Access-Control-Expose-Headers", "Content-Disposition, X-Word-Format-Check");
+                if ("OPTIONS".equals(exchange.getRequestMethod()) && request.containsKey("Access-Control-Request-Method")) {
+                    response.add("Vary", "Access-Control-Request-Method, Access-Control-Request-Headers, Access-Control-Request-Private-Network");
+                    response.set("Access-Control-Allow-Methods", methods);
+                    response.set("Access-Control-Allow-Headers", trusted ? "Content-Type, Accept, Authorization, X-API-Key" : "Content-Type, Accept");
+                    response.set("Access-Control-Max-Age", "600");
+                    if ("true".equalsIgnoreCase(request.getFirst("Access-Control-Request-Private-Network")))
+                        response.set("Access-Control-Allow-Private-Network","true");
+                    responseStatus.set(204);
+                    exchange.sendResponseHeaders(204,-1);
+                    exchange.close();
+                    return;
+                }
+            }
+            handler.handle(exchange);
+        };
+    }
+
+    private static boolean isWebOrigin(String value) {
+        try {
+            java.net.URI uri = java.net.URI.create(value);
+            return ("http".equalsIgnoreCase(uri.getScheme()) || "https".equalsIgnoreCase(uri.getScheme()))
+                    && uri.getHost() != null && uri.getRawUserInfo() == null && uri.getRawPath().isEmpty()
+                    && uri.getRawQuery() == null && uri.getRawFragment() == null;
+        } catch (IllegalArgumentException invalid) {
+            return false;
+        }
     }
 
     private void exportWordStyleReport(HttpExchange exchange, String id) throws IOException {
@@ -1510,7 +1878,7 @@ public final class McpHttpServer implements AutoCloseable {
         ObjectNode catalog = mapper.createObjectNode();
         catalog.put("version", "1.0");
         catalog.set("roles", mapper.valueToTree(new java.util.TreeSet<>(DocumentLayoutSpec.WORD_STYLE_ROLES)));
-        catalog.set("formFormat", cn.bugstack.office.docx.style.FormFormatStandard.editorCatalog());
+        catalog.set("formFormat", editorFormatCatalog);
         ObjectNode profiles = catalog.putObject("profiles");
         for (WordStyleTemplate template : WordStyleTemplate.values()) {
             ObjectNode profile = profiles.putObject(template.name());

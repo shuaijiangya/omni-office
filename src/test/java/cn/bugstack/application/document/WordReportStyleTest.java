@@ -67,10 +67,10 @@ class WordReportStyleTest {
         assertEquals("Title", paragraph(document, "数据质量复核报告").getParagraphFormat().getStyleName());
         assertEquals("Body Text", paragraph(document, "复核人员逐份").getParagraphFormat().getStyleName());
         assertEquals("Heading 3", paragraph(document, "统计口径").getParagraphFormat().getStyleName());
-        assertTrue(document.getText().contains("表 2-1 "));
+        assertTrue(document.toString(com.aspose.words.SaveFormat.TEXT).contains("表 2-1 "));
         assertTrue(document.getText().contains("图 2-1 "));
         Table table = (Table) document.getChild(NodeType.TABLE, 0, true);
-        assertTrue(table.getPreviousSibling().getText().contains("表 1-1 "));
+        assertTrue(table.getPreviousSibling().toString(com.aspose.words.SaveFormat.TEXT).contains("表 1-1 "));
         assertEquals("Table Grid", table.getStyleName());
         Paragraph header = table.getFirstRow().getFirstCell().getFirstParagraph();
         Paragraph cell = table.getRows().get(1).getFirstCell().getFirstParagraph();
@@ -133,7 +133,7 @@ class WordReportStyleTest {
         assertEquals("Intense Quote", paragraph(document, "补录记录复核明细").getParagraphFormat().getStyleName());
         Table first = (Table) document.getChild(NodeType.TABLE, 0, true);
         assertEquals("Light Shading Accent 1", first.getStyleName());
-        assertTrue(first.getPreviousSibling().getText().contains("表 1 "));
+        assertTrue(first.getPreviousSibling().toString(com.aspose.words.SaveFormat.TEXT).contains("表 1 "));
         assertEquals("Table Grid", ((Table) document.getChild(NodeType.TABLE, 1, true)).getStyleName());
     }
 

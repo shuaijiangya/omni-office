@@ -1,5 +1,6 @@
 package cn.bugstack.application.ai.openai;
 
+import cn.bugstack.application.ai.ModelTimeoutException;
 import cn.bugstack.application.ai.StructuredAiClient;
 import cn.bugstack.application.ai.StructuredAiRequest;
 import com.fasterxml.jackson.core.JsonProcessingException;
@@ -13,8 +14,12 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.net.http.HttpTimeoutException;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 
 /**
  * 使用 OpenAI Chat Completions 协议的结构化 JSON 客户端。
@@ -102,16 +107,22 @@ public final class OpenAiCompatibleStructuredAiClient implements StructuredAiCli
             throw new IllegalArgumentException("structured AI request and output schema are required");
         }
         try {
+            Duration limit = request.getTimeoutLimit();
+            Duration deadline = limit != null && limit.compareTo(timeout) < 0 ? limit : timeout;
             HttpRequest.Builder builder = HttpRequest.newBuilder(chatEndpoint)
-                    .timeout(timeout)
+                    .timeout(deadline)
                     .header("Content-Type", "application/json")
                     .POST(HttpRequest.BodyPublishers.ofString(
                             objectMapper.writeValueAsString(createBody(request)), StandardCharsets.UTF_8));
             if (apiKey != null && !apiKey.isEmpty()) {
                 builder.header("Authorization", "Bearer " + apiKey);
             }
-            HttpResponse<String> response = httpClient.send(builder.build(),
-                    HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+            HttpResponse<String> response = limit == null
+                    ? httpClient.send(builder.build(), HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8))
+                    : sendBeforeDeadline(builder.build(), deadline);
+            if (limit != null && response.statusCode() == 504) {
+                throw new ModelTimeoutException(new HttpTimeoutException("upstream HTTP 504"));
+            }
             if (response.statusCode() < 200 || response.statusCode() >= 300) {
                 throw new IllegalStateException("OpenAI-compatible endpoint returned HTTP " + response.statusCode());
             }
@@ -130,6 +141,24 @@ public final class OpenAiCompatibleStructuredAiClient implements StructuredAiCli
             throw new IllegalStateException("OpenAI-compatible request was interrupted", e);
         } catch (IOException e) {
             throw new IllegalStateException("failed to call OpenAI-compatible endpoint at " + chatEndpoint, e);
+        }
+    }
+
+    private HttpResponse<String> sendBeforeDeadline(HttpRequest request, Duration deadline) throws IOException, InterruptedException {
+        // JDK 11's request timeout alone does not bound a response that stalls after the headers.
+        var response = httpClient.sendAsync(request, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+        try {
+            return response.get(deadline.toNanos(), TimeUnit.NANOSECONDS);
+        } catch (TimeoutException e) {
+            throw new ModelTimeoutException(e);
+        } catch (ExecutionException e) {
+            Throwable cause = e.getCause();
+            if (cause instanceof HttpTimeoutException) throw new ModelTimeoutException(cause);
+            if (cause instanceof IOException) throw (IOException) cause;
+            if (cause instanceof RuntimeException) throw (RuntimeException) cause;
+            throw new IOException("Model request failed", cause);
+        } finally {
+            if (!response.isDone()) response.cancel(true);
         }
     }
 
@@ -169,6 +198,9 @@ public final class OpenAiCompatibleStructuredAiClient implements StructuredAiCli
     }
 
     private String userMessage(StructuredAiRequest request) {
+        if (request.getPreparedUserMessage() != null) {
+            return request.getPreparedUserMessage();
+        }
         StringBuilder message = new StringBuilder();
         message.append("TASK\n").append(request.getUserInstruction()).append("\n\n");
         if (request.getContext() != null) {

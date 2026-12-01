@@ -1,0 +1,1170 @@
+{
+  "documentStandard": {
+    "version": "V3.2",
+    "items": [
+      {"label": "页面", "value": "A4 纵向；上 3.7cm、下 3.5cm、左 2.8cm、右 2.6cm；页码底端居中"},
+      {"label": "主标题", "value": "方正小标宋简体，二号，居中；缺失时回退为 STZhongsong、SimSun"},
+      {"label": "一级标题", "value": "黑体，三号；编号采用“1”"},
+      {"label": "二级标题", "value": "楷体_GB2312，三号；编号采用“1.1”"},
+      {"label": "三级标题", "value": "仿宋_GB2312，三号，加粗；编号采用“1.1.1”"},
+      {"label": "正文", "value": "仿宋_GB2312，三号；缺失时回退为 FangSong、SimSun"},
+      {"label": "段落", "value": "固定值 28 磅；首行缩进 2 字符；段前段后 0 磅；两端对齐"},
+      {"label": "图表", "value": "图题置图下、表题置表上；按章编号；必须标注数据来源和单位"},
+      {"label": "目录", "value": "自动目录保留三级标题；标题编号与正文严格一致"},
+      {"label": "引用", "value": "关键判断使用证据标记；脚注说明来源文件、页码或工作表范围"}
+    ]
+  },
+  "prototypeOutline": [
+    {"id":"p01","level":1,"title":"任务背景与演练环境"},
+    {"id":"p02","level":1,"title":"评估依据与指标定义"},
+    {"id":"p03","level":1,"title":"任务实施总体情况"},
+    {"id":"p04","level":1,"title":"目标达成与能力评价"},
+    {"id":"p05","level":1,"title":"多年度演训变化分析","origin":"agent","requiredSources":["跨年度材料口径核对表.xlsx"]},
+    {"id":"p06","level":1,"title":"结论依据与证据说明","origin":"agent"},
+    {"id":"p07","level":1,"title":"关键问题与薄弱环节"},
+    {"id":"p08","level":1,"title":"通信主备切换异常事件分析"},
+    {"id":"p09","level":1,"title":"原因分析与排除性验证"},
+    {"id":"p10","level":1,"title":"复训建议与整改措施"},
+    {"id":"p11","level":1,"title":"综合结论"}
+  ],
+  "sections": [
+    {
+      "id": "s01",
+      "title": "编制说明",
+      "level": 1,
+      "focus": "编制依据"
+    },
+    {
+      "id": "s02",
+      "title": "阅读说明",
+      "level": 2,
+      "focus": "阅读时需要知道的材料口径",
+      "slots": [
+        "toc"
+      ]
+    },
+    {
+      "id": "s03",
+      "title": "1 任务背景与评估目的",
+      "level": 1,
+      "focus": "本次材料的背景和用途"
+    },
+    {
+      "id": "s04",
+      "title": "1.1 任务背景",
+      "level": 2,
+      "focus": "来件背景"
+    },
+    {
+      "id": "s05",
+      "title": "1.2 评估目的",
+      "level": 2,
+      "focus": "本次资料复核的目的",
+      "slots": [
+        "table"
+      ]
+    },
+    {
+      "id": "s06",
+      "title": "1.2.1 领导关注重点",
+      "level": 2,
+      "focus": "读者需要关注的资料事项"
+    },
+    {
+      "id": "s07",
+      "title": "1.3 评估范围",
+      "level": 2,
+      "focus": "本次记录覆盖范围"
+    },
+    {
+      "id": "s08",
+      "title": "1.3.1 评估原则",
+      "level": 2,
+      "focus": "资料整理原则"
+    },
+    {
+      "id": "s09",
+      "title": "1.3.2 限制条件",
+      "level": 2,
+      "focus": "材料局限"
+    },
+    {
+      "id": "s10",
+      "title": "2 评估范围、数据与方法",
+      "level": 1,
+      "focus": "数据来源和整理方法"
+    },
+    {
+      "id": "s11",
+      "title": "2.1 数据范围",
+      "level": 2,
+      "focus": "列明记录类型和覆盖情况",
+      "slots": [
+        "table"
+      ]
+    },
+    {
+      "id": "s12",
+      "title": "2.2 数据质量校验",
+      "level": 2,
+      "focus": "核对记录的一致性",
+      "slots": [
+        "table"
+      ]
+    },
+    {
+      "id": "s13",
+      "title": "2.3 指标体系与计算口径",
+      "level": 2,
+      "focus": "解释表头与计数单位",
+      "slots": [
+        "table"
+      ]
+    },
+    {
+      "id": "s14",
+      "title": "2.4 分析方法",
+      "level": 2,
+      "focus": "描述核对步骤"
+    },
+    {
+      "id": "s15",
+      "title": "2.4.1 证据分级",
+      "level": 2,
+      "focus": "区分有记录与待补证的事项",
+      "slots": [
+        "table"
+      ]
+    },
+    {
+      "id": "s16",
+      "title": "3 任务实施总体情况",
+      "level": 1,
+      "focus": "资料记录的进展"
+    },
+    {
+      "id": "s17",
+      "title": "3.1 实施过程概述",
+      "level": 2,
+      "focus": "梳理工作记录先后顺序",
+      "slots": [
+        "table"
+      ]
+    },
+    {
+      "id": "s18",
+      "title": "3.2 阶段表现分析",
+      "level": 2,
+      "focus": "按记录说明阶段进度"
+    },
+    {
+      "id": "s19",
+      "title": "3.3 总体结果",
+      "level": 2,
+      "focus": "整理本期已有记录的结果",
+      "slots": [
+        "table"
+      ]
+    },
+    {
+      "id": "s20",
+      "title": "4 目标达成与能力评价",
+      "level": 1,
+      "fixture": "QA-A"
+    },
+    {
+      "id": "s21",
+      "title": "4.1 五类能力总体评价",
+      "level": 2,
+      "fixture": "QA-A",
+      "slots": [
+        "table",
+        "chart"
+      ]
+    },
+    {
+      "id": "s22",
+      "title": "4.2 任务链闭环能力",
+      "level": 2,
+      "fixture": "QA-A",
+      "slots": [
+        "table"
+      ]
+    },
+    {
+      "id": "s23",
+      "title": "4.3 跨域协同能力",
+      "level": 2,
+      "fixture": "QA-A",
+      "slots": [
+        "table"
+      ]
+    },
+    {
+      "id": "s24",
+      "title": "4.4 目标情报与联合火力能力",
+      "level": 2,
+      "fixture": "QA-A",
+      "slots": [
+        "table"
+      ]
+    },
+    {
+      "id": "s25",
+      "title": "4.5 持续保障能力",
+      "level": 2,
+      "fixture": "QA-A",
+      "slots": [
+        "table"
+      ]
+    },
+    {
+      "id": "s26",
+      "title": "5 关键问题与薄弱环节",
+      "level": 1,
+      "focus": "梳理资料缺项"
+    },
+    {
+      "id": "s27",
+      "title": "5.1 主要问题识别",
+      "level": 2,
+      "focus": "列出材料中的待补项",
+      "slots": [
+        "table"
+      ]
+    },
+    {
+      "id": "s28",
+      "title": "5.2 影响范围与业务后果",
+      "level": 2,
+      "focus": "说明待补项涉及哪些交付文档",
+      "slots": [
+        "table"
+      ]
+    },
+    {
+      "id": "s29",
+      "title": "5.3 整改优先级判断",
+      "level": 2,
+      "focus": "列明已记录的待办顺序"
+    },
+    {
+      "id": "s30",
+      "title": "6 通信主备切换异常事件分析",
+      "level": 1,
+      "fixture": "QA-B"
+    },
+    {
+      "id": "s31",
+      "title": "6.1 事件概况",
+      "level": 2,
+      "fixture": "QA-B",
+      "slots": [
+        "table"
+      ]
+    },
+    {
+      "id": "s32",
+      "title": "6.2 信息完整率变化",
+      "level": 2,
+      "fixture": "QA-B",
+      "slots": [
+        "chart"
+      ]
+    },
+    {
+      "id": "s33",
+      "title": "6.3 影响链分析",
+      "level": 2,
+      "fixture": "QA-B",
+      "slots": [
+        "table"
+      ]
+    },
+    {
+      "id": "s34",
+      "title": "6.4 处置与恢复评价",
+      "level": 2,
+      "fixture": "QA-B",
+      "slots": [
+        "table"
+      ]
+    },
+    {
+      "id": "s35",
+      "title": "7 原因分析与排除性验证",
+      "level": 1,
+      "focus": "区分已核对和待核事项"
+    },
+    {
+      "id": "s36",
+      "title": "7.1 原因分析框架",
+      "level": 2,
+      "focus": "交代复核依据",
+      "slots": [
+        "table"
+      ]
+    },
+    {
+      "id": "s37",
+      "title": "7.2 排除性验证",
+      "level": 2,
+      "focus": "列出交叉核验记录"
+    },
+    {
+      "id": "s38",
+      "title": "7.3 不确定性与待核事项",
+      "level": 2,
+      "focus": "区分明确和未知的信息",
+      "slots": [
+        "table"
+      ]
+    },
+    {
+      "id": "s39",
+      "title": "8 复训建议与整改措施",
+      "level": 1,
+      "fixture": "QA-C"
+    },
+    {
+      "id": "s40",
+      "title": "8.1 总体整改思路",
+      "level": 2,
+      "fixture": "QA-C",
+      "slots": [
+        "table"
+      ]
+    },
+    {
+      "id": "s41",
+      "title": "8.2 复训课目设计",
+      "level": 2,
+      "fixture": "QA-C",
+      "slots": [
+        "table"
+      ]
+    },
+    {
+      "id": "s42",
+      "title": "8.3 分阶段实施计划",
+      "level": 2,
+      "fixture": "QA-C",
+      "slots": [
+        "table"
+      ]
+    },
+    {
+      "id": "s43",
+      "title": "8.4 验收指标与闭环机制",
+      "level": 2,
+      "fixture": "QA-C",
+      "slots": [
+        "table"
+      ]
+    },
+    {
+      "id": "s44",
+      "title": "9 综合结论",
+      "level": 1,
+      "focus": "汇总本期归档情况"
+    },
+    {
+      "id": "s45",
+      "title": "9.1 总体判断",
+      "level": 2,
+      "focus": "归纳资料核对状态"
+    },
+    {
+      "id": "s46",
+      "title": "9.1.1 领导决策建议",
+      "level": 2,
+      "focus": "列出待确认的文档事项"
+    },
+    {
+      "id": "s47",
+      "title": "9.2 结论依据",
+      "level": 2,
+      "focus": "列明摘要所依据的来件",
+      "slots": [
+        "table"
+      ]
+    },
+    {
+      "id": "s48",
+      "title": "9.3 报告完成意见",
+      "level": 2,
+      "focus": "记录文档交付状态"
+    },
+    {
+      "id": "s49",
+      "title": "附录A 数据范围与字段映射",
+      "level": 1,
+      "focus": "建立数据与来源的对应",
+      "slots": [
+        "table"
+      ]
+    },
+    {
+      "id": "s50",
+      "title": "A.1 数据使用边界",
+      "level": 2,
+      "focus": "说明资料用途和范围"
+    },
+    {
+      "id": "s51",
+      "title": "附录B 关键指标计算口径",
+      "level": 1,
+      "focus": "说明各统计字段的口径",
+      "slots": [
+        "table"
+      ]
+    },
+    {
+      "id": "s52",
+      "title": "B.1 权重与舍入口径",
+      "level": 2,
+      "focus": "说明数值如何呈现"
+    },
+    {
+      "id": "s53",
+      "title": "B.2 缺失值处理",
+      "level": 2,
+      "focus": "交代空白数据的处理"
+    },
+    {
+      "id": "s54",
+      "title": "附录C 结论证据追溯摘要",
+      "level": 1,
+      "focus": "列出归档依据",
+      "slots": [
+        "table"
+      ]
+    },
+    {
+      "id": "s55",
+      "title": "C.1 可信状态说明",
+      "level": 2,
+      "focus": "区分有据记录与未核实记录"
+    },
+    {
+      "id": "s56",
+      "title": "附录D 数据质量与异常处理记录",
+      "level": 1,
+      "focus": "列出资料校验记录",
+      "slots": [
+        "table"
+      ]
+    },
+    {
+      "id": "s57",
+      "title": "D.1 处理复核结果",
+      "level": 2,
+      "focus": "记录复核后的状态"
+    },
+    {
+      "id": "s58",
+      "title": "附录E 复训验证与报告更新清单",
+      "level": 1,
+      "focus": "整理文档后续维护事项",
+      "slots": [
+        "table"
+      ]
+    },
+    {
+      "id": "s59",
+      "title": "E.1 报告更新规则",
+      "level": 2,
+      "focus": "说明修订记录如何追踪"
+    },
+    {
+      "id": "s60",
+      "title": "E.2 完成条件",
+      "level": 2,
+      "focus": "列明资料齐备条件"
+    }
+  ],
+  "style": {
+    "name": "复盘评估报告（目录罗马页码）",
+    "rules": {
+      "tocTitle": {
+        "eastAsia": {
+          "value": "黑体",
+          "enabled": true,
+          "severity": "警告"
+        },
+        "bold": {
+          "value": false,
+          "enabled": true,
+          "severity": "提示"
+        },
+        "size": {
+          "value": "三号",
+          "enabled": true,
+          "severity": "警告"
+        },
+        "color": {
+          "value": "#000000",
+          "enabled": true,
+          "severity": "提示"
+        },
+        "alignment": {
+          "value": "居中对齐",
+          "enabled": true,
+          "severity": "提示"
+        }
+      },
+      "toc": {
+        "depth": {
+          "value": 3,
+          "enabled": true,
+          "severity": "严重"
+        },
+        "pageNumberFormat": {
+          "value": "大写罗马数字",
+          "enabled": true,
+          "severity": "提示"
+        },
+        "pageNumberAlignment": {
+          "value": "居中对齐",
+          "enabled": true,
+          "severity": "提示"
+        }
+      },
+      "tocEntry": {
+        "eastAsia": {
+          "value": "黑体",
+          "enabled": true,
+          "severity": "严重"
+        },
+        "latin": {
+          "value": "Times New Roman",
+          "enabled": true,
+          "severity": "提示"
+        },
+        "size": {
+          "value": "小四",
+          "enabled": true,
+          "severity": "警告"
+        },
+        "bold": {
+          "value": false,
+          "enabled": true,
+          "severity": "提示"
+        },
+        "color": {
+          "value": "#000000",
+          "enabled": true,
+          "severity": "提示"
+        },
+        "alignment": {
+          "value": "两端对齐",
+          "enabled": true,
+          "severity": "提示"
+        },
+        "lineSpacing": {
+          "value": {
+            "mode": "1.5倍行距"
+          },
+          "enabled": false,
+          "severity": "提示"
+        },
+        "spaceBeforePt": {
+          "value": 0,
+          "enabled": false,
+          "severity": "提示"
+        },
+        "spaceAfterPt": {
+          "value": 0,
+          "enabled": false,
+          "severity": "提示"
+        }
+      },
+      "headings": {
+        "depth": {
+          "value": 4,
+          "enabled": true,
+          "severity": "警告"
+        }
+      },
+      "heading1": {
+        "eastAsia": {
+          "value": "黑体",
+          "enabled": true,
+          "severity": "严重"
+        },
+        "latin": {
+          "value": "Times New Roman",
+          "enabled": true,
+          "severity": "提示"
+        },
+        "size": {
+          "value": "小四",
+          "enabled": true,
+          "severity": "严重"
+        },
+        "color": {
+          "value": "#000000",
+          "enabled": true,
+          "severity": "警告"
+        },
+        "bold": {
+          "value": false,
+          "enabled": true,
+          "severity": "警告"
+        },
+        "alignment": {
+          "value": "左对齐",
+          "enabled": true,
+          "severity": "警告"
+        },
+        "indent": {
+          "value": {
+            "mode": "无"
+          },
+          "enabled": false,
+          "severity": "提示"
+        },
+        "lineSpacing": {
+          "value": {
+            "mode": "1.5倍行距"
+          },
+          "enabled": true,
+          "severity": "警告"
+        },
+        "spaceBeforePt": {
+          "value": 0,
+          "enabled": false,
+          "severity": "提示"
+        },
+        "spaceAfterPt": {
+          "value": 0,
+          "enabled": false,
+          "severity": "提示"
+        }
+      },
+      "heading2": {
+        "eastAsia": {
+          "value": "黑体",
+          "enabled": true,
+          "severity": "严重"
+        },
+        "latin": {
+          "value": "Times New Roman",
+          "enabled": true,
+          "severity": "警告"
+        },
+        "size": {
+          "value": "小四",
+          "enabled": true,
+          "severity": "严重"
+        },
+        "color": {
+          "value": "#000000",
+          "enabled": true,
+          "severity": "警告"
+        },
+        "bold": {
+          "value": false,
+          "enabled": true,
+          "severity": "警告"
+        },
+        "alignment": {
+          "value": "左对齐",
+          "enabled": true,
+          "severity": "警告"
+        },
+        "indent": {
+          "value": {
+            "mode": "无"
+          },
+          "enabled": false,
+          "severity": "提示"
+        },
+        "lineSpacing": {
+          "value": {
+            "mode": "1.5倍行距"
+          },
+          "enabled": true,
+          "severity": "警告"
+        },
+        "spaceBeforePt": {
+          "value": 0,
+          "enabled": false,
+          "severity": "提示"
+        },
+        "spaceAfterPt": {
+          "value": 0,
+          "enabled": false,
+          "severity": "提示"
+        }
+      },
+      "heading3": {
+        "eastAsia": {
+          "value": "黑体",
+          "enabled": true,
+          "severity": "严重"
+        },
+        "latin": {
+          "value": "Times New Roman",
+          "enabled": true,
+          "severity": "警告"
+        },
+        "size": {
+          "value": "小四",
+          "enabled": true,
+          "severity": "严重"
+        },
+        "color": {
+          "value": "#000000",
+          "enabled": true,
+          "severity": "警告"
+        },
+        "bold": {
+          "value": false,
+          "enabled": true,
+          "severity": "警告"
+        },
+        "alignment": {
+          "value": "左对齐",
+          "enabled": true,
+          "severity": "警告"
+        },
+        "indent": {
+          "value": {
+            "mode": "无"
+          },
+          "enabled": false,
+          "severity": "提示"
+        },
+        "lineSpacing": {
+          "value": {
+            "mode": "1.5倍行距"
+          },
+          "enabled": true,
+          "severity": "警告"
+        },
+        "spaceBeforePt": {
+          "value": 0,
+          "enabled": false,
+          "severity": "提示"
+        },
+        "spaceAfterPt": {
+          "value": 0,
+          "enabled": false,
+          "severity": "提示"
+        }
+      },
+      "heading4": {
+        "eastAsia": {
+          "value": "黑体",
+          "enabled": true,
+          "severity": "严重"
+        },
+        "latin": {
+          "value": "Times New Roman",
+          "enabled": true,
+          "severity": "警告"
+        },
+        "size": {
+          "value": "小四",
+          "enabled": true,
+          "severity": "警告"
+        },
+        "color": {
+          "value": "#000000",
+          "enabled": true,
+          "severity": "警告"
+        },
+        "bold": {
+          "value": false,
+          "enabled": true,
+          "severity": "警告"
+        },
+        "alignment": {
+          "value": "左对齐",
+          "enabled": true,
+          "severity": "警告"
+        },
+        "indent": {
+          "value": {
+            "mode": "悬挂缩进",
+            "chars": 5
+          },
+          "enabled": false,
+          "severity": "提示"
+        },
+        "lineSpacing": {
+          "value": {
+            "mode": "1.5倍行距"
+          },
+          "enabled": true,
+          "severity": "警告"
+        },
+        "spaceBeforePt": {
+          "value": 8,
+          "enabled": false,
+          "severity": "提示"
+        },
+        "spaceAfterPt": {
+          "value": 8,
+          "enabled": false,
+          "severity": "提示"
+        }
+      },
+      "body": {
+        "eastAsia": {
+          "value": "宋体",
+          "enabled": true,
+          "severity": "严重"
+        },
+        "latin": {
+          "value": "Algerian",
+          "enabled": true,
+          "severity": "提示"
+        },
+        "size": {
+          "value": "小四",
+          "enabled": true,
+          "severity": "严重"
+        },
+        "bold": {
+          "value": false,
+          "enabled": true,
+          "severity": "警告"
+        },
+        "color": {
+          "value": "#000000",
+          "enabled": true,
+          "severity": "警告"
+        },
+        "alignment": {
+          "value": "两端对齐",
+          "enabled": true,
+          "severity": "警告"
+        },
+        "indent": {
+          "value": {
+            "mode": "首行缩进",
+            "chars": 2
+          },
+          "enabled": true,
+          "severity": "警告"
+        },
+        "lineSpacing": {
+          "value": {
+            "mode": "1.5倍行距"
+          },
+          "enabled": true,
+          "severity": "警告"
+        },
+        "spaceBeforePt": {
+          "value": 8,
+          "enabled": false,
+          "severity": "提示"
+        },
+        "spaceAfterPt": {
+          "value": 8,
+          "enabled": false,
+          "severity": "提示"
+        }
+      },
+      "tableHeader": {
+        "eastAsia": {
+          "value": "黑体",
+          "enabled": true,
+          "severity": "警告"
+        },
+        "latin": {
+          "value": "Times New Roman",
+          "enabled": true,
+          "severity": "提示"
+        },
+        "size": {
+          "value": "五号",
+          "enabled": true,
+          "severity": "严重"
+        },
+        "color": {
+          "value": "#000000",
+          "enabled": true,
+          "severity": "警告"
+        },
+        "bold": {
+          "value": false,
+          "enabled": true,
+          "severity": "警告"
+        },
+        "alignment": {
+          "value": "居中对齐",
+          "enabled": true,
+          "severity": "提示"
+        },
+        "indent": {
+          "value": {
+            "mode": "无"
+          },
+          "enabled": false,
+          "severity": "提示"
+        },
+        "lineSpacing": {
+          "value": {
+            "mode": "单倍行距"
+          },
+          "enabled": false,
+          "severity": "提示"
+        },
+        "spaceBeforePt": {
+          "value": 0,
+          "enabled": false,
+          "severity": "提示"
+        },
+        "spaceAfterPt": {
+          "value": 10,
+          "enabled": false,
+          "severity": "提示"
+        }
+      },
+      "tableBody": {
+        "eastAsia": {
+          "value": "宋体",
+          "enabled": true,
+          "severity": "警告"
+        },
+        "latin": {
+          "value": "Times New Roman",
+          "enabled": true,
+          "severity": "警告"
+        },
+        "size": {
+          "value": "五号",
+          "enabled": true,
+          "severity": "警告"
+        },
+        "color": {
+          "value": "#000000",
+          "enabled": true,
+          "severity": "警告"
+        },
+        "bold": {
+          "value": false,
+          "enabled": true,
+          "severity": "警告"
+        },
+        "alignment": {
+          "value": "居中对齐",
+          "enabled": true,
+          "severity": "提示"
+        },
+        "indent": {
+          "value": {
+            "mode": "无"
+          },
+          "enabled": false,
+          "severity": "提示"
+        },
+        "lineSpacing": {
+          "value": {
+            "mode": "单倍行距"
+          },
+          "enabled": false,
+          "severity": "提示"
+        },
+        "spaceBeforePt": {
+          "value": 0,
+          "enabled": false,
+          "severity": "提示"
+        },
+        "spaceAfterPt": {
+          "value": 10,
+          "enabled": false,
+          "severity": "提示"
+        }
+      },
+      "figure": {
+        "alignment": {
+          "value": "居中对齐",
+          "enabled": true,
+          "severity": "警告"
+        },
+        "indentChars": {
+          "value": 0,
+          "enabled": false,
+          "severity": "提示"
+        }
+      },
+      "tableCaption": {
+        "eastAsia": {
+          "value": "黑体",
+          "enabled": true,
+          "severity": "警告"
+        },
+        "latin": {
+          "value": "Times New Roman",
+          "enabled": false,
+          "severity": "提示"
+        },
+        "size": {
+          "value": "五号",
+          "enabled": true,
+          "severity": "警告"
+        },
+        "bold": {
+          "value": false,
+          "enabled": true,
+          "severity": "警告"
+        },
+        "color": {
+          "value": "#000000",
+          "enabled": true,
+          "severity": "警告"
+        },
+        "alignment": {
+          "value": "居中对齐",
+          "enabled": true,
+          "severity": "警告"
+        },
+        "indent": {
+          "value": {
+            "mode": "无"
+          },
+          "enabled": false,
+          "severity": "提示"
+        },
+        "lineSpacing": {
+          "value": {
+            "mode": "1.5倍行距"
+          },
+          "enabled": true,
+          "severity": "警告"
+        },
+        "spaceBeforePt": {
+          "value": 0,
+          "enabled": false,
+          "severity": "提示"
+        },
+        "spaceAfterPt": {
+          "value": 0,
+          "enabled": false,
+          "severity": "提示"
+        }
+      },
+      "figureCaption": {
+        "eastAsia": {
+          "value": "黑体",
+          "enabled": true,
+          "severity": "警告"
+        },
+        "latin": {
+          "value": "Times New Roman",
+          "enabled": false,
+          "severity": "提示"
+        },
+        "size": {
+          "value": "五号",
+          "enabled": true,
+          "severity": "警告"
+        },
+        "bold": {
+          "value": false,
+          "enabled": true,
+          "severity": "警告"
+        },
+        "color": {
+          "value": "#000000",
+          "enabled": true,
+          "severity": "警告"
+        },
+        "alignment": {
+          "value": "居中对齐",
+          "enabled": true,
+          "severity": "警告"
+        },
+        "indent": {
+          "value": {
+            "mode": "无"
+          },
+          "enabled": false,
+          "severity": "提示"
+        },
+        "lineSpacing": {
+          "value": {
+            "mode": "1.5倍行距"
+          },
+          "enabled": true,
+          "severity": "提示"
+        },
+        "spaceBeforePt": {
+          "value": 0,
+          "enabled": false,
+          "severity": "提示"
+        },
+        "spaceAfterPt": {
+          "value": 0,
+          "enabled": false,
+          "severity": "提示"
+        }
+      }
+    },
+    "regions": [
+      {
+        "area": "页脚",
+        "scope": "整个区域",
+        "fields": {
+          "alignment": {
+            "enabled": true,
+            "severity": "提示",
+            "value": "居中对齐"
+          },
+          "eastAsia": {
+            "enabled": true,
+            "severity": "提示",
+            "value": "宋体"
+          },
+          "latin": {
+            "enabled": true,
+            "severity": "提示",
+            "value": "Times New Roman"
+          },
+          "sizePt": {
+            "enabled": true,
+            "severity": "提示",
+            "value": 12
+          },
+          "bold": {
+            "enabled": true,
+            "severity": "提示",
+            "value": false
+          },
+          "color": {
+            "enabled": true,
+            "severity": "提示",
+            "value": "#000000"
+          },
+          "italic": {
+            "enabled": true,
+            "severity": "提示",
+            "value": false
+          },
+          "lineSpacing": {
+            "enabled": true,
+            "severity": "提示",
+            "value": {
+              "mode": "多倍行距",
+              "multiple": 1
+            }
+          },
+          "spaceBeforePt": {
+            "enabled": true,
+            "severity": "提示",
+            "value": 0
+          },
+          "spaceAfterPt": {
+            "enabled": true,
+            "severity": "提示",
+            "value": 0
+          }
+        }
+      }
+    ]
+  }
+}

@@ -44,12 +44,12 @@ async function request(url, method = 'GET', body, mediaType) {
   if (response.headers.get('Content-Type')?.split(';')[0] === docxType) return response.blob();
   return response.json();
 }
-function select(values, current, change, label) {
+function select(values, current, change, label, optionLabel = String) {
   const node = el('select');
   node.setAttribute('aria-label', label);
   const options = [...values];
   if (current !== undefined && !options.some(v => String(v) === String(current))) options.unshift(current);
-  for (const v of options) node.add(new Option(String(v),String(v)));
+  for (const v of options) node.add(new Option(optionLabel(v),String(v)));
   node.value = String(current);
   node.onchange = () => change(options.find(v => String(v) === node.value));
   return node;
@@ -116,11 +116,14 @@ function initialValue(k, role, regional) {
 function valueEditor(key, value, set, label, role, regional) {
   const o = catalog.options;
   if (key === 'eastAsia' || key === 'latin') return select(o[key], value, set, label);
-  if (key === 'size') return select([...Object.keys(o.namedSizesPt), ...o.numericSizesPt], value, set, label);
-  if (key === 'sizePt') {
-    const names = Object.keys(o.namedSizesPt);
-    const current = names.find(name => o.namedSizesPt[name] === value) ?? value;
-    return select(names, current, name => set(o.namedSizesPt[name] ?? value), label);
+  if (key === 'size' || key === 'sizePt') {
+    const sizes = o.namedSizesPt;
+    const names = Object.keys(sizes);
+    const current = names.find(name => sizes[name] === value) ?? value;
+    const customSizes = o.numericSizesPt.filter(points => !Object.values(sizes).includes(points));
+    return select([...names, ...customSizes], current,
+        choice => set(key === 'sizePt' ? sizes[choice] ?? choice : choice), label,
+        choice => sizes[choice] === undefined ? '自定义（'+choice+' pt）' : choice);
   }
   if (key === 'alignment' || key === 'pageNumberAlignment') return select(o.alignment,value,set,label);
   if (key === 'pageNumberFormat') return select(o.tocPageNumberFormat,value,set,label);
@@ -274,8 +277,7 @@ function render() {
   for(const item of library) {
     const entry=button(item.name,async()=>{
       if(dirty && !confirm('放弃尚未保存的修改？'))return;
-      const next=item.builtin?{...catalog.categories[item.id],id:item.id,builtin:true}:await request(api+'/'+item.id);
-      loadTemplate(next);
+      await openLibraryItem(item);
     });
     entry.setAttribute('aria-current',String(item.id===template.id));list.append(entry);
   }
@@ -287,6 +289,12 @@ function render() {
   renderImportDetails();
   renderForm();
 }
+async function openLibraryItem(item) {
+  const value = item.builtin
+    ? {...catalog.categories[item.id], id:item.id, builtin:true}
+    : await request(api+'/'+encodeURIComponent(item.id));
+  loadTemplate(value);
+}
 function loadTemplate(value) {
   if (reportDownloadUrl) {
     URL.revokeObjectURL(reportDownloadUrl);
@@ -294,6 +302,10 @@ function loadTemplate(value) {
     status('');
   }
   template=JSON.parse(JSON.stringify(value));level=observedHeadingLevels()[0] || 1;dirty=false;render();
+  const address = new URL(location.href);
+  address.searchParams.set('id', template.id);
+  history.replaceState(null, '', address);
+  templateNavigation.select('applyStyle', template.id);
 }
 async function save(copy) {
   if(!template || !byId('name').value.trim())throw new Error('请输入模板名称');
@@ -310,7 +322,15 @@ async function loadLibrary() {
   const result = await request(api);
   library = result.templates;
   if (template && (dirty || library.some(item=>item.id===template.id))) render();
-  else loadTemplate({...catalog.categories.SRS,id:'SRS',builtin:true});
+  else {
+    const requested = new URLSearchParams(location.search).get('id');
+    const item = library.find(item=>item.id === requested);
+    if (item) await openLibraryItem(item);
+    else {
+      loadTemplate({...catalog.categories.SRS,id:'SRS',builtin:true});
+      if (requested) { status('指定的样式模板已不存在，现已打开内置模板。', true); return; }
+    }
+  }
   status('已加载 '+library.length+' 个模板。');
 }
 async function deleteTemplate() {
@@ -369,6 +389,14 @@ byId('name').oninput=()=>{if(template){template.name=byId('name').value;dirty=tr
 byId('copy').onclick=()=>run(()=>save(true));byId('save').onclick=()=>run(()=>save(false));
 byId('deleteTemplate').onclick=()=>run(deleteTemplate);
 byId('exportReport').onclick=()=>run(exportReport);
+window.addEventListener('beforeunload', event => {
+  if (dirty) { event.preventDefault(); event.returnValue = ''; }
+});
+byId('apply-template').addEventListener('click', event => {
+  if (!dirty) return;
+  event.preventDefault();
+  status(template.builtin ? '请先将修改另存为新模板，再用于报告方案。' : '请先保存修改，再将模板用于报告方案。');
+});
 async function init(){
   if (!catalog) catalog=(await request('/v1/document-specs/word-styles')).formFormat;
   await loadLibrary();

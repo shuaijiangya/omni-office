@@ -46,9 +46,7 @@ public final class OllamaStructuredAiClient implements StructuredAiClient {
         }
         JsonNode modelSchema = request.getOutputSchema();
         removeUnsupportedPatterns(modelSchema);
-        return delegate.generateJson(new StructuredAiRequest(request.getOperation(),
-                request.getSystemInstruction(), request.getUserInstruction(), request.getContext(),
-                modelSchema, request.getAttempt(), request.getValidationFeedback()));
+        return delegate.generateJson(request.withOutputSchema(modelSchema));
     }
 
     /** Ollama 的 Schema 转换器只接受首尾锚定的 pattern；本地校验仍使用原始 Schema。 */

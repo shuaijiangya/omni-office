@@ -175,6 +175,13 @@ public class AsposeDocxRenderer implements DocxRenderer {
                     && cursor == asposeDocument.getLastSection().getBody().getLastChild()) {
                 cursor.remove();
             }
+            for (Field f : asposeDocument.getRange().getFields()) {
+                if (f instanceof com.aspose.words.FieldRef) {
+                    String name=((com.aspose.words.FieldRef)f).getBookmarkName();
+                    if (name!=null && name.startsWith("OmniTable") && asposeDocument.getRange().getBookmarks().get(name)==null)
+                        throw new IllegalArgumentException("表格交叉引用缺少对应的表题注 "+name);
+                }
+            }
             asposeDocument.updateFields();
             if (!usesWordStyles()) normalizeTableOfContentsEntries(asposeDocument);
             if (styleRegistry.formRules() != null) applyFormTocEntries(asposeDocument);
@@ -977,7 +984,21 @@ public class AsposeDocxRenderer implements DocxRenderer {
             if (caption.getId() != null && !caption.getId().trim().isEmpty()) {
                 context.rememberCaptionLabel(captionKey(caption.getType(), caption.getId()), label);
             }
-            builder.write(caption.getType().getLabel() + " " + label + " ");
+            if (caption.getType()==CaptionType.TABLE) {
+                String id=caption.getId();
+                String bookmark=id==null || id.isBlank()?null:tableBookmark(id);
+                if (bookmark!=null) {
+                    if (context.getDocument().getRange().getBookmarks().get(bookmark)!=null)
+                        throw new IllegalArgumentException("重复的表题注标识 "+id);
+                    builder.startBookmark(bookmark);
+                }
+                builder.write("表 ");
+                int separator=label.lastIndexOf('-');
+                if (separator>=0) builder.write(label.substring(0,separator+1));
+                builder.insertField("SEQ 表"+(separator>=0?" \\s 1":"")+" \\* ARABIC",Integer.toString(number));
+                if (bookmark!=null) builder.endBookmark(bookmark);
+                builder.write(" ");
+            } else builder.write(caption.getType().getLabel() + " " + label + " ");
         }
         builder.write(caption.getText());
         builder.writeln();
@@ -1305,7 +1326,17 @@ public class AsposeDocxRenderer implements DocxRenderer {
     /** 写入已记录题注的交叉引用文本。 */
     private void renderCaptionReference(CaptionRefInline reference, RenderContext context) throws Exception {
         String number = context.findCaptionLabel(captionKey(reference.getType(), reference.getCaptionId()));
+        if (reference.getType()==CaptionType.TABLE) {
+            context.getBuilder().insertField("REF "+tableBookmark(reference.getCaptionId())+" \\h","表 "+(number==null?"":number));
+            return;
+        }
         context.getBuilder().write(reference.getType().getLabel() + " " + (number == null ? "?" : number));
+    }
+
+    private static String tableBookmark(String id) {
+        // Word bookmark names start with a letter, contain no punctuation, and are at most 40 characters.
+        return "OmniTable"+java.util.UUID.nameUUIDFromBytes(id.getBytes(java.nio.charset.StandardCharsets.UTF_8))
+                .toString().replace("-","").substring(0,31);
     }
 
     /** 按可选目标尺寸插入图片。 */

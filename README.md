@@ -630,6 +630,70 @@ MVN_BIN=/absolute/path/to/mvn \
 
 Word 样式模板库支持浏览器直接访问 `/word-style-templates`，所有访问者共享导入及保存的模板。单独运行模板库可以省略 API Key、JWT 和 OIDC 配置。局域网部署设置 `OMNI_OFFICE_HOST=0.0.0.0`，将服务器的局域网地址和端口发给使用者即可。详见[Word 样式模板](docs/word-report-styles.md)。
 
+从其他 IP、域名或端口部署的 HTTP(S) 网页也可以用 `fetch` 读写公共文档工作台。文档记录、样式模板、报告和字号字典接口支持 CORS 预检。请求使用绝对服务地址，省略 `Authorization`、`X-API-Key` 和 Cookie 即可访问共享的 `public` 数据，例如 `fetch('http://服务器IP:18087/v1/word-content-templates', {credentials: 'omit'})`。带租户凭据的跨域请求仍使用 `OMNI_OFFICE_ALLOWED_ORIGINS` 配置。
+
+报告智能体从材料上传、按章起草、人工修订到 Word 定稿的调用顺序、接口和可运行 Java 示例，见[报告智能体执行流程与源码](docs/report-agent-execution.md)。
+
+### 报告智能体的外部文档资料库
+
+在 `/report-agent/` 选择“选择评估材料 → 外部资料库”。默认清单包含模拟周报和 CSV 统计表。勾选文件并点击“导入并选用”后，工作台保存文件快照并解析为正文和表格，可预览、编辑报告并按模板导出。
+
+部署时可以设置 `OMNI_OFFICE_REPORT_DOCUMENT_LIBRARY_URL` 为外部共享文档目录的 HTTP(S) 地址，重启后生效。该地址由服务端读取。资料库提供两个只读资源。
+
+| 相对目录的路径 | 返回内容 |
+| --- | --- |
+| `GET manifest.json` | UTF-8 JSON 清单，结构见下方示例。 |
+| `GET files/{id}` | 文件原始字节，返回 HTTP 200。工作台按清单中的文件名选择解析器，单份最大 25 MiB。 |
+
+```json
+{
+  "name": "质量文档库",
+  "documents": [
+    {
+      "id": "weekly-notes",
+      "name": "文档质量周报.md",
+      "sha256": "0f0da8d6c44529307c7a14695e3e52fd33e39656f11b4af481b83f17643eb882"
+    }
+  ]
+}
+```
+
+文件编号以英文字母或数字开头，最多 96 位，可含英文字母、数字、下划线和连字符。发布新版时，更新清单中的 SHA-256 为实际文件字节的 64 位小写十六进制摘要。工作台保留已导入的旧版本。同一来源、编号、文件名和摘要只导入一次。工作台接口为 `GET /v1/report-agent/document-library` 和 `POST /v1/report-agent/document-library/import`，导入请求提交清单中的 `id` 和 `sha256`。
+
+### Word 工作台的业务存储和切库
+
+工作台默认将业务数据写入 `$OMNI_OFFICE_DATA_ROOT/tenants/<租户>/word-workspace.sqlite`。识别的文档、版本、章节、段落、表格、单元格、文字片段以及样式存入 11 张 `wc_*` 表，当前版本由 `wc_revision.is_current=1` 标记。已有识别记录在数据库升级到第 2 版时原子迁移。样式模板、草稿及版本索引继续保存在 `word_records`。识别记录在此保留导出所需的原生版式证据和关系版本引用，读取接口根据分表内容组装原有 JSON。上传的 Word、版面底稿、导出的 Word 及 PDF 仍在原租户目录中。备份时停止写入，复制整个租户目录；PostgreSQL 模式还需备份对应数据库。
+
+在文档工作台点选段落或单元格，可在右侧查看各文字片段的生效样式。选中单元格后可以切换到格内某一段。保存会将变更的属性写入当前文档，逐页预览和“导出当前文档”使用该版样式。链接 `/word-content-templates?id=<文档编号>&table=<表格锚点>&row=0&column=1#paragraph-style` 可直接定位到单元格，使用 `anchor=<段落锚点>` 可定位到段落。行号和逻辑列号从 0 开始。
+
+数据库第 3 版会将既有手工覆盖计入当前生效样式并保留冻结报告引用的版本。可直接执行[三个类样表的核对 SQL](docs/design/word-recognition-sample-check.sql)，对应视图为 `wc_v_paragraph_style` 和 `wc_v_cell_text_style`。只读对照页仍可通过 `/word-content-templates/recognized.html?id=<文档编号>&anchor=<段落锚点>&table=<表格锚点>&row=0&column=1` 访问。字体名称取自文档，本机缺字体时的替代显示由排版程序决定。
+
+首次访问租户时，程序在同一事务中导入原有 JSON 并记录迁移版本。重复启动沿用数据库记录。旧 JSON 保留迁移时的内容。已定版报告继续使用原编号及文件路径。
+
+数据库由环境变量 `OMNI_WORD_DB_TYPE` 选择，重启服务后生效。SQLite 取值为 `sqlite`。PostgreSQL 取值为 `postgres`，另需设置 `OMNI_WORD_DB_URL`（JDBC 地址），以及连接需要的 `OMNI_WORD_DB_USERNAME` 和 `OMNI_WORD_DB_PASSWORD`。数据库需已创建，连接用户应有创建工作台表及读写记录的权限。生成任务与 Webhook 的原有连接配置为 `OMNI_OFFICE_DATABASE_*`。
+
+**迁移已有工作台到另一种数据库**。停止相关实例的写入，为每个租户运行一次以下命令。目标租户须为空，复制失败时事务回滚。迁移保留原件、版本文件和来源数据库。示例假设已有包含运行依赖的 `target/runtime-classpath.txt`（可由 Maven 的 `dependency:build-classpath -Dmdep.outputFile=target/runtime-classpath.txt` 生成）。
+
+```sh
+export OMNI_WORD_SOURCE_TYPE=sqlite
+export OMNI_WORD_TARGET_TYPE=postgres
+export OMNI_WORD_TARGET_URL=jdbc:postgresql://localhost:5432/omni_office
+export OMNI_WORD_TARGET_USERNAME=omni_office
+# 按部署环境设置 OMNI_WORD_TARGET_PASSWORD
+java -cp "target/classes:$(cat target/runtime-classpath.txt):lib/*" \
+  cn.bugstack.application.template.WordWorkspaceCopy "$OMNI_OFFICE_DATA_ROOT/tenants/public"
+```
+
+复制成功后，将服务的 `OMNI_WORD_DB_*` 设置为目标连接并重启。反向迁移时交换 `SOURCE` 和 `TARGET` 配置；若目录中已有 SQLite 库，先停服备份并移开旧库，再复制到空目标。切库后核对报告修订号、版本清单和原件下载。新增数据库实现遵循 `WordWorkspaceStore` 端口，在适配器 JAR 的 `META-INF/services/cn.bugstack.application.template.WordWorkspaceStoreProvider` 注册供应方类名。将 JAR 加入运行类路径，配置对应类型并重启即可加载。内置的跨库复制命令支持 SQLite 和 PostgreSQL。
+
+文档内容模板库位于 `/word-content-templates`。上传 Word 后可按章节查看正文和表格、打开存储的 JSON 或下载原件。JSON 的 `sections` 和 `blocks` 按原文顺序排列，首个标题之前的内容保存在 `frontMatter`。表格只保存合并区域的起始单元格，`columnIndex` 从 0 起算，`rowSpan` 和 `colSpan` 表示占用的行数和列数。
+
+章节预览的页码从原件第一页起连续计算，包含封面和目录。`source.pagination.pageCount` 保存总页数，`source.pagination.byAnchor` 按 `sourceAnchor` 保存各标题、段落和表格的 `startPage` 与 `endPage`。跨页表格显示完整范围。首次打开旧模板时，服务会使用已保存的原件补齐页码。
+
+文档记录在同一次上传中识别内容和样式。章节、段落、表格、行和单元格的 `styleRef` 以及每个可填写文字片段的 `format.bindings[id].styleRef` 指向 `format.native.stories["word/document.xml"].nodes`。记录保留直接设置的 Word 属性、命名样式及继承定义、分节、主题、编号和字体资源引用。在章节预览点击“查看格式”可以检查具体文字或单元格。原始 DOCX 保存所有关联资源，包括原件嵌入的字体。
+
+“按原样式生成报告”以原件为底稿。外部调用方可向 `POST /v1/word-content-templates/{id}/draft` 提交 `prompt` 和可选的 `facts`，审阅后把完整草稿提交到 `POST /v1/word-content-templates/{id}/export` 下载 DOCX。提示词可以改写段落和表格文字，也可以指定正文段数，或在指定章节及其子节之后新增同级章节。草稿中的 `sectionEdits` 按最终顺序列出每段正文，`addedChapters` 指定参照章、新标题和正文段落。新段沿用邻近正文的格式，新标题沿用参照章的标题格式。修改正文或新增章节后，导出时会重新排版，把目录条目、链接及对应的分节页码写入 Word。自动编号的表题注使用 SEQ 域，指向表题注的正文交叉引用使用 REF 域。旧版 DOC 保留原件，并以其首次转换的 DOCX 作为导出底稿。“样式模板”页面继续导出示例报告。
+
 API Key 配置格式为 `key=tenant:principal`，多个凭证使用逗号分隔。JWT 必须包含 `tenant`、
 `sub`、`exp` 和 `scope` claims，可使用 `mcp:invoke`、`artifacts:read` 或 `*` scope：
 

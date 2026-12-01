@@ -1,25 +1,66 @@
 <!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Word 样式模板</title>
+<title>样式模板管理 · 评估报告生成智能体</title>
+<link rel="stylesheet" href="/word-content-templates/workspace.css">
 <style>
-:root{color-scheme:light;--ink:#20342c;--line:#dbe3dd;--green:#226048;--muted:#627269}*{box-sizing:border-box}
-body{margin:0;background:#f4f6f2;color:var(--ink);font:15px/1.55 Inter,"PingFang SC","Microsoft YaHei",sans-serif}
-main{max-width:1180px;margin:32px auto;padding:0 24px}header,.tools,.name,.region-tools{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
-header{justify-content:space-between;border-bottom:1px solid var(--line);padding-bottom:20px}h1{font-size:27px;letter-spacing:-.04em;margin:0}h2{margin:0 0 16px;font-size:19px}h3{font-size:16px;margin:20px 0 8px}
-input,select,button{font:inherit;color:inherit;border:1px solid #c7d2ca;border-radius:6px;background:white;padding:7px 10px;max-width:100%}button{cursor:pointer}button:hover{border-color:var(--green)}button:disabled{opacity:.52;cursor:default}button.primary{background:var(--green);color:white;border-color:var(--green)}
-.grid{display:grid;grid-template-columns:240px minmax(0,1fr);gap:22px;margin-top:22px}aside,article{background:white;border:1px solid var(--line);border-radius:10px;padding:20px}
-aside{align-self:start}aside button{display:block;width:100%;text-align:left;margin:5px 0;border-color:transparent}aside button[aria-current=true]{background:#e6efe8;color:var(--green);font-weight:650}
-.small{font-size:13px;color:var(--muted)}#status{min-height:1.4em;color:var(--green)}#status[data-error=true]{color:#9a3327}
-.name{justify-content:space-between}.name label{flex:1}.name input{width:100%;margin-top:4px}#tabs{display:flex;flex-wrap:wrap;gap:6px;border-top:1px solid var(--line);margin-top:16px;padding-top:16px}#tabs button[aria-pressed=true]{border-color:var(--green);background:#edf4ee}
-table{width:100%;border-collapse:collapse;margin-bottom:12px}th,td{text-align:left;border-bottom:1px solid var(--line);padding:7px 5px}th{color:var(--muted);font-size:13px;font-weight:550}td input[type=number]{width:85px}td input[type=color]{width:62px;height:34px;padding:3px}td input[type=checkbox]{accent-color:var(--green);width:17px;height:17px}td select{max-width:100%}.value{display:flex;align-items:center;gap:5px;flex-wrap:wrap}.section{overflow-x:auto}.region-tools{padding:15px 0}
-@media(max-width:780px){.grid{grid-template-columns:1fr}main{padding:0 12px;margin:16px auto}aside,article{padding:12px}aside button{width:auto;display:inline-block}.section table{min-width:460px}}
-</style></head><body><main>
-<header><h1>Word 样式模板</h1><button type="button" id="refresh">刷新模板库</button></header>
+body { display: block; height: auto; background: #f0f4fa; }
+.appbar { position: sticky; top: 0; }
+#refresh { margin-left: auto; }
+main { max-width: 1380px; margin: auto; padding: 22px clamp(16px,3vw,44px) 36px; }
+main input, main select { font: inherit; color: inherit; max-width: 100%; padding: 6px 9px; border: 1px solid #cbd7e7; border-radius: 6px; background: white; }
+.grid { display: grid; grid-template-columns: clamp(210px,21vw,272px) minmax(0,1fr); align-items: start; gap: 20px; }
+aside, article { min-width: 0; background: white; border: 1px solid var(--line); border-radius: 10px; }
+aside { position: sticky; top: 84px; padding: 16px; max-height: calc(100dvh - 105px); overflow: auto; scrollbar-width: thin; }
+h2 { font-size: 18px; } h3 { font-size: 15px; margin: 20px 0 8px; }
+#library { display: grid; gap: 3px; border-top: 1px solid var(--line); margin-top: 13px; padding-top: 12px; }
+#library button { text-align: left; overflow-wrap: anywhere; border: 1px solid transparent; font-weight: 500; }
+#library button[aria-current=true] { color: var(--accent); background: #e7efff; border-color: #cfdefb; font-weight: 650; }
+#importWord { width: 100%; margin-top: 12px; }
+article { padding: clamp(14px,2vw,26px); }
+.small { color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
+#importHelp, #identifier { margin-top: 7px; }
+#status:not(:empty) { margin-bottom: 14px; padding: 8px 12px; border-radius: 6px; }
+.name, .region-tools, #tabs, .value { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.name { align-items: end; }
+.name label { flex: 1 1 240px; color: var(--muted); font-size: 13px; font-weight: 600; }
+.name input { display: block; color: var(--ink); margin-top: 5px; width: 100%; font-size: 15px; }
+#deleteTemplate:not(:disabled):hover { color: #a03837; border-color: #dfb5b5; }
+#importInfo { margin-top: 12px; }
+#importInfo summary { color: var(--accent); }
+#tabs { border-block: 1px solid var(--line); margin-block: 18px; padding-block: 10px; gap: 5px; }
+#tabs button { border-color: transparent; color: var(--muted); }
+#tabs button[aria-pressed=true] { background: #e9f1ff; color: var(--accent); }
+.section { overflow-x: auto; }
+table { margin-bottom: 14px; }
+th, td { text-align: left; vertical-align: middle; padding: 8px; border: 0; border-bottom: 1px solid var(--line); }
+td input[type=number] { width: 6.5em; }
+td input[type=color] { width: 52px; height: 32px; padding: 2px; }
+input[type=checkbox] { accent-color: var(--accent); width: 17px; height: 17px; }
+.region-tools { padding: 12px 0; }
+@media (max-width:780px) {
+  .grid { grid-template-columns: minmax(0,1fr); gap: 12px; }
+  main { padding: 12px; }
+  aside { position: static; max-height: none; }
+  #library { display: flex; overflow: auto; }
+  #library button { flex: none; max-width: min(72vw,280px); }
+  #importWord { width: auto; }
+  .name label { flex-basis: 100%; }
+  .section table { min-width: 460px; }
+}
+</style>
+<link rel="stylesheet" href="/report-agent/library.css">
+<script src="/word-content-templates/agent-links.js" defer></script></head><body class="style-editor">
+<header class="appbar"><a id="return-agent" href="/report-agent/">返回智能体工作台</a><h1>模板管理</h1>
+  <nav class="app-nav" aria-label="模板类型">
+    <a href="/word-content-templates" data-library-link>内容模板</a><a aria-current="page">样式模板</a>
+  </nav><button type="button" id="refresh">刷新模板库</button>
+</header>
+<main>
 <p id="status" role="status" aria-live="polite"></p>
-<div class="grid"><aside><h2>模板库</h2>
+<div class="grid"><aside><h2>样式模板库</h2>
 <button type="button" id="importWord" class="primary" aria-describedby="importHelp">导入 Word</button>
 <input id="wordFile" type="file" accept=".doc,.docx" hidden>
 <p id="importHelp" class="small">支持 .doc 和 .docx，最大 25 MiB。</p><div id="library"></div></aside>
-<article><div class="name"><label>模板名称<input id="name" type="text"></label><button id="copy">另存为新模板</button><button id="save" disabled>保存修改</button><button id="deleteTemplate" type="button" disabled>删除模板</button><button id="exportReport" class="primary" type="button" disabled>导出 Word 报告</button></div>
+<article><div class="name"><label>模板名称<input id="name" type="text"></label><button id="copy">另存为新模板</button><button id="save" disabled>保存修改</button><button id="deleteTemplate" type="button" disabled>删除模板</button><button id="exportReport" type="button" disabled>导出示例 Word</button><a id="apply-template" class="apply-template" hidden>将模板用于报告方案</a></div>
 <p class="small" id="identifier"></p><details id="importInfo" hidden><summary>查看 Word 解析结果</summary><div id="importDetails" class="small"></div></details><nav id="tabs" aria-label="配置分组"></nav><section id="config"></section></article></div>
 </main><script src="/word-style-templates/editor.js" defer></script></body></html>
