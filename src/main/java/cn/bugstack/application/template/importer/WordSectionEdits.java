@@ -20,6 +20,7 @@ public final class WordSectionEdits {
     private static final class AddedChapter {
         final String heading, nextHeading, title;
         final List<String> donors = new ArrayList<>(), paragraphs = new ArrayList<>();
+        final List<JsonNode> paragraphStyles = new ArrayList<>();
         AddedChapter(String heading, String nextHeading, String title) {
             this.heading=heading; this.nextHeading=nextHeading; this.title=title;
         }
@@ -96,6 +97,7 @@ public final class WordSectionEdits {
                 if (!text.isTextual() || text.asText().contains("\n") || text.asText().contains("\r"))
                     throw new IllegalArgumentException("每个正文段落应单独提交");
                 NativeWordReport.validateText(text.asText());
+                if (line.has("style")) WordParagraphStyle.validate(line.get("style"));
                 if (!line.has("anchor")) { resized=true; continue; }
                 JsonNode anchor=line.get("anchor");
                 while (cursor<anchors.size() && !anchors.get(cursor).equals(anchor)) cursor++;
@@ -126,7 +128,13 @@ public final class WordSectionEdits {
                     singleLine(item.path("title")));
             JsonNode body=item.path("paragraphs");
             if (!body.isArray() || body.isEmpty()) throw new IllegalArgumentException("新增章节需要正文段落数组");
-            for (JsonNode paragraph:body) chapter.paragraphs.add(singleLine(paragraph));
+            for (JsonNode paragraph:body) {
+                int i=chapter.paragraphs.size();
+                JsonNode style=item.path("paragraphStyleById").path(item.path("paragraphIds").path(i).asText());
+                if(!style.isMissingNode())WordParagraphStyle.validate(style);
+                chapter.paragraphs.add(singleLine(paragraph));
+                chapter.paragraphStyles.add(style);
+            }
             // Prefer body prose from the same section; a heading with only subheadings can use a child's prose.
             for (int i=index;i<next && chapter.donors.isEmpty();i++) {
                 String section=outline.get(i).required("sourceAnchor").asText();
@@ -162,13 +170,22 @@ public final class WordSectionEdits {
             // At the beginning of a passage use the first surviving paragraph's formatting.
             for (JsonNode line:lines) if (line.has("anchor")) { donor=positions.get(line.get("anchor").asText()); break; }
             List<Element> ordered=new ArrayList<>();
+            Map<String,Element> available=new HashMap<>();
             Set<Element> keep=Collections.newSetFromMap(new IdentityHashMap<>());
             for (JsonNode line:lines) {
                 if (line.has("anchor")) {
                     donor=positions.get(line.get("anchor").asText());
+                    available.put(line.get("anchor").asText(),donor);
                     keep.add(donor);
                     ordered.add(donor);
-                } else ordered.add(newParagraph(first,donor,line.required("text").asText()));
+                } else {
+                    Element inherited=available.getOrDefault(line.path("afterAnchor").asText(),donor);
+                    Element inserted=newParagraph(first,inherited,line.required("text").asText());
+                    if (line.has("style")) WordParagraphStyle.apply(inserted,line.get("style"));
+                    ordered.add(inserted);
+                    if(line.has("editAnchor"))available.put(line.get("editAnchor").asText(),inserted);
+                    donor=inserted;
+                }
             }
             for (int i=ordered.size()-1;i>=0;i--) {
                 Element p=ordered.get(i);
@@ -209,10 +226,15 @@ public final class WordSectionEdits {
         while (breaks.getLength()>0) breaks.item(0).getParentNode().removeChild(breaks.item(0));
         body.insertBefore(title,boundary);
         Element donor=chapter.donors.stream().map(positions::get).filter(Objects::nonNull).findFirst().orElse(null);
-        for (String text:chapter.paragraphs) body.insertBefore(newParagraph(title,donor,text),boundary);
+        for (int i=0;i<chapter.paragraphs.size();i++){
+            Element inserted=newParagraph(title,donor,chapter.paragraphs.get(i));
+            JsonNode style=chapter.paragraphStyles.get(i);
+            if(!style.isMissingNode())WordParagraphStyle.apply(inserted,style);
+            body.insertBefore(inserted,boundary);
+        }
     }
 
-    private static Element newParagraph(Element context, Element donor, String text) {
+    static Element newParagraph(Element context, Element donor, String text) {
         Element p=NativeWordReport.child(context,"p"), run=NativeWordReport.child(p,"r");
         if (donor!=null) {
             Element markStyle=null, runStyle=null;

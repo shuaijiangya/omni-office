@@ -4,10 +4,12 @@ import cn.bugstack.application.document.DocumentSpecLimits;
 import cn.bugstack.application.document.DocumentSpecValidationResult;
 import cn.bugstack.application.document.DocumentSpecValidator;
 import cn.bugstack.application.document.DocumentSpecViolation;
+import cn.bugstack.office.docx.style.WordFormatConfig;
 import cn.bugstack.protocol.document.DocumentSpec;
 import cn.bugstack.protocol.document.DocumentSpecJsonCodec;
 import cn.bugstack.protocol.template.DocumentTemplateSpec;
 import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -37,12 +39,42 @@ public final class TemplateDocumentAssembler {
         this.documentValidator = documentValidator;
     }
 
+    /** 严格双模板模式。样式采用工作台 rules/regions 快照，不参与业务占位符展开。 */
+    public DocumentSpec assembleStyled(DocumentTemplateSpec template, JsonNode data, JsonNode format) {
+        new DocumentTemplateSpecValidator().validateOrThrow(template);
+        WordFormatConfig.validate(format);
+        if (format.findValues("enabled").stream().noneMatch(JsonNode::asBoolean)) {
+            throw new IllegalArgumentException("Word 样式模板至少需要一条启用的规则");
+        }
+        JsonNode expanded = expand(template, data);
+        if (!expanded.path("layout").isObject()) {
+            throw new IllegalArgumentException("内容模板需要 layout 对象");
+        }
+        for (String key : List.of("styleProfile", "wordStyles", "styleTemplateId", "styleTemplateArtifactId",
+                "styleTemplateBaseId", "formFormat", "styleName", "fontColor", "textRanges",
+                "headerTextStyle", "bodyTextStyle")) {
+            if (expanded.findValue(key) != null) {
+                throw new IllegalArgumentException("内容模板不能覆盖 Word 样式模板: " + key);
+            }
+        }
+        ObjectNode layout = (ObjectNode) expanded.get("layout");
+        layout.put("styleProfile", "WORD_NATIVE").set("formFormat", format);
+        return decodeAndValidate(expanded);
+    }
+
     public DocumentSpec assemble(DocumentTemplateSpec template, JsonNode data) {
+        return decodeAndValidate(expand(template, data));
+    }
+
+    private JsonNode expand(DocumentTemplateSpec template, JsonNode data) {
         if (template == null) {
             throw new IllegalArgumentException("document template must not be null");
         }
         dataValidator.validateOrThrow(template.getDataSchema(), data);
-        JsonNode expanded = expander.expand(template.getDocumentTemplate(), data);
+        return expander.expand(template.getDocumentTemplate(), data);
+    }
+
+    private DocumentSpec decodeAndValidate(JsonNode expanded) {
         DocumentSpec document;
         try {
             document = documentCodec.read(expanded.toString());

@@ -1,0 +1,163 @@
+package cn.bugstack.agentscope;
+
+import cn.bugstack.application.document.DefaultDynamicDocumentExporter;
+import cn.bugstack.application.reportagent.AgentWord;
+import cn.bugstack.application.template.TemplateDocumentAssembler;
+import cn.bugstack.export.api.ReportOutputFormat;
+import cn.bugstack.protocol.document.DocumentSpec;
+import cn.bugstack.protocol.document.block.ParagraphBlockSpec;
+import cn.bugstack.protocol.document.block.TableBlockSpec;
+import cn.bugstack.protocol.template.DocumentTemplateSpecJsonCodec;
+import com.fasterxml.jackson.core.JsonParser;
+import com.fasterxml.jackson.databind.DeserializationFeature;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
+import io.agentscope.core.message.ToolResultBlock;
+import io.agentscope.core.message.ToolResultState;
+import io.agentscope.core.tool.Tool;
+
+import java.io.ByteArrayInputStream;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.time.OffsetDateTime;
+import java.util.HexFormat;
+import java.util.Iterator;
+import java.util.List;
+import java.util.Map;
+
+/** Request-scoped tool state. Only short receipts travel through the agent message stream. */
+public final class ReportTools {
+    static final ObjectMapper JSON = new ObjectMapper()
+            .enable(JsonParser.Feature.STRICT_DUPLICATE_DETECTION)
+            .enable(DeserializationFeature.FAIL_ON_TRAILING_TOKENS);
+    private final Path content;
+    private final Path style;
+    private final List<Path> sources;
+    private final ObjectNode manifest = JSON.createObjectNode();
+    private final ObjectNode hashes = manifest.putObject("sha256");
+    private final ObjectNode evidence = JSON.createObjectNode();
+    private JsonNode facts;
+    private DocumentSpec spec;
+    private byte[] word;
+    private boolean verified;
+
+    ReportTools(Path content, Path style, List<Path> sources) {
+        this.content = content;
+        this.style = style;
+        this.sources = sources;
+    }
+
+    @Tool(name = "audit_test_results", description = "逐例核对 Surefire XML 和各套件汇总，生成统计与来源索引")
+    public ToolResultBlock auditTests() throws Exception {
+        facts = new SurefireEvidence().collect(sources, evidence);
+        return success(facts.get("suites") + " 个测试套件");
+    }
+
+    @Tool(name = "read_business_data", description = "读取调用方指定的结构化业务事实")
+    public ToolResultBlock readBusinessData() throws IOException {
+        if (sources.size() != 1) throw new IllegalArgumentException("请指定一个业务 JSON 文件");
+        Path source = sources.get(0);
+        byte[] bytes = Files.readAllBytes(source);
+        facts = JSON.readTree(bytes);
+        if (!facts.isObject()) throw new IllegalArgumentException("业务数据必须是 JSON 对象");
+        evidence.put("kind", "json").put("file", source.getFileName().toString()).put("sha256", sha256(bytes));
+        return success(facts.size() + " 个顶层字段");
+    }
+
+    @Tool(name = "assemble_templates", description = "校验业务事实，展开内容模板并绑定独立的 Word 样式快照")
+    public ToolResultBlock assemble() throws IOException {
+        byte[] structure = Files.readAllBytes(content);
+        byte[] format = Files.readAllBytes(style);
+        var template = new DocumentTemplateSpecJsonCodec(JSON).read(new ByteArrayInputStream(structure));
+        if ("omni.regression".equals(template.getTemplateId()) && !"surefire".equals(evidence.path("kind").asText())) {
+            throw new IllegalArgumentException("回归报告必须通过 --surefire 从原始 XML 逐例核对");
+        }
+        spec = new TemplateDocumentAssembler().assembleStyled(template, facts, JSON.readTree(format));
+        manifest.put("templateId", template.getTemplateId()).put("version", template.getVersion())
+                .put("contentFile", content.getFileName().toString()).put("contentSha256", sha256(structure))
+                .put("styleFile", style.getFileName().toString()).put("styleSha256", sha256(format));
+        return success(spec.getSections().size() + " 个一级章节");
+    }
+
+    @Tool(name = "export_word", description = "使用 Omni Office 的 DocumentSpec 导出 DOCX")
+    public ToolResultBlock exportWord() {
+        word = new DefaultDynamicDocumentExporter().exportToBytes(spec, ReportOutputFormat.DOCX);
+        return success(word.length + " 字节");
+    }
+
+    @Tool(name = "verify_word", description = "按顺序回读一级标题、正文和普通表格，拒绝残留占位符")
+    public ToolResultBlock verifyWord() throws IOException {
+        JsonNode blocks = AgentWord.parse(word, "report.docx").required("blocks");
+        if (blocks.toString().contains("{{")) throw new IllegalStateException("文档仍含模板占位符");
+        Iterator<JsonNode> actual = blocks.iterator();
+        for (var section : spec.getSections()) {
+            match(actual, "heading", JSON.getNodeFactory().textNode(section.getTitle()));
+            for (var block : section.getBlocks()) {
+                if (block instanceof ParagraphBlockSpec paragraph) {
+                    match(actual, "paragraph", JSON.getNodeFactory().textNode(paragraph.getText().strip()));
+                } else if (block instanceof TableBlockSpec table && table.getMerges().isEmpty()) {
+                    var rows = JSON.createArrayNode();
+                    if (!table.getHeaders().isEmpty()) rows.add(JSON.valueToTree(table.getHeaders()));
+                    table.getRows().forEach(row -> rows.add(JSON.valueToTree(row)));
+                    match(actual, "table", rows);
+                }
+            }
+        }
+        manifest.set("verification", cn.bugstack.application.reportagent.WordDeliveryCheck.paginate(word));
+        verified = true;
+        return success(blocks.size() + " 个文档块");
+    }
+
+    private static ToolResultBlock success(String message) {
+        return ToolResultBlock.text(message).withState(ToolResultState.SUCCESS);
+    }
+
+    private static void match(Iterator<JsonNode> actual, String type, JsonNode expected) {
+        String field = type.equals("table") ? "rows" : "text";
+        while (actual.hasNext()) {
+            JsonNode next = actual.next();
+            if (type.equals(next.path("type").asText()) && expected.equals(next.get(field))) return;
+        }
+        throw new IllegalStateException("Word 回读与模板内容不符，缺少匹配的 " + type);
+    }
+
+    void publish(Path output, List<Map<String, String>> trace) throws IOException {
+        if (!verified) throw new IllegalStateException("Word 尚未通过回读校验");
+        if (Files.exists(output)) throw new java.nio.file.FileAlreadyExistsException(output.toString());
+        Files.createDirectories(output.getParent());
+        Path staging = Files.createTempDirectory(output.getParent(), ".report-");
+        try {
+            var writer = JSON.writerWithDefaultPrettyPrinter();
+            write(staging, "report.docx", word);
+            write(staging, "facts.json", writer.writeValueAsBytes(facts));
+            write(staging, "evidence.json", writer.writeValueAsBytes(evidence));
+            manifest.put("generatedAt", OffsetDateTime.now().toString()).set("steps", JSON.valueToTree(trace));
+            writer.writeValue(staging.resolve("manifest.json").toFile(), manifest);
+            Files.move(staging, output);
+        } finally {
+            if (Files.exists(staging)) {
+                try (var files = Files.list(staging)) {
+                    for (Path file : files.toList()) Files.delete(file);
+                }
+                Files.delete(staging);
+            }
+        }
+    }
+
+    private void write(Path dir, String name, byte[] bytes) throws IOException {
+        Files.write(dir.resolve(name), bytes);
+        hashes.put(name, sha256(bytes));
+    }
+
+    static String sha256(byte[] bytes) {
+        try {
+            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes));
+        } catch (NoSuchAlgorithmException impossible) {
+            throw new IllegalStateException(impossible);
+        }
+    }
+}

@@ -57,6 +57,12 @@ public final class StructuredAiRequest {
                 validationFeedback, preparedUserMessage, timeoutLimit);
     }
 
+    public StructuredAiRequest within(Duration remaining) {
+        if (timeoutLimit != null && timeoutLimit.compareTo(remaining) <= 0) return this;
+        return new StructuredAiRequest(operation, systemInstruction, userInstruction, context, outputSchema,
+                attempt, validationFeedback, preparedUserMessage, remaining);
+    }
+
     public String getPreparedUserMessage() { return preparedUserMessage; }
 
     public Duration getTimeoutLimit() { return timeoutLimit; }

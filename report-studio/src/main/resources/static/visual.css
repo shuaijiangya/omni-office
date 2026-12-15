@@ -1,0 +1,176 @@
+/* Template editing lives inside the Studio application, alongside the library and report editor. */
+.templateStudio{position:fixed;inset:0;background:linear-gradient(#fafbff99,#f4f6fb 700px),url(/aurora.svg) center top/100% 740px no-repeat;z-index:6;display:grid;grid-template-rows:auto minmax(0,1fr);min-height:0;--frame:#dce3ee;--shadow:0 3px 12px #27386206,0 1px 3px #25376506;--accent:#1366e8}
+body:has(.templateStudio) #toast{z-index:21}
+.teBar,.teActions,.teRow,.tePageBar,.tePair,.teSegment,.teField>span{display:flex;align-items:center;gap:10px}
+.teBar{min-height:68px;padding:12px clamp(14px,2.1vw,32px);background:#ffffffd9;backdrop-filter:blur(20px);border-bottom:1px solid var(--rule)}
+.teBar h1{font-size:17px;white-space:nowrap;letter-spacing:-.35px;padding:0 8px 0 18px;border-left:1px solid var(--frame);margin-left:7px}
+.teCaption{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;font-weight:500;color:#56657e;font-size:14px}
+.teBar .primary,.teBar .secondary{font-size:14px;height:37px;padding-inline:16px}
+.teActions{margin-left:auto}
+.teStatus{font-size:13px;color:#258366;white-space:nowrap}
+.teStatus.pending{color:#97651e}
+.teBack{color:var(--blue);font-weight:550;gap:3px;font-size:14px}
+.teUnsaved{flex-wrap:wrap}
+.teUnsaved .link{color:#bd3030;margin-right:auto}
+.teRow{justify-content:space-between}
+.teRow h2{font-size:18px;letter-spacing:-.4px}
+.teRow select,.tePair select{min-width:0}
+.teBoard{display:grid;grid-template-columns:clamp(194px,17vw,280px) minmax(0,1fr) clamp(316px,25vw,392px);min-height:0;overflow:hidden}
+.teBoard>*{min-width:0;min-height:0}
+.teBoard>.teError,.teBoard>.activity-indicator{grid-column:1/-1;place-self:center;text-align:center}
+.teError p{margin:14px}
+.teNav,.teInspector,.teInspectBody,.teRulePanel,.teExample,.teCenter,.tePages,.teStructure{scrollbar-width:thin;overscroll-behavior:contain}
+.teNav,.teInspector,.teRulePanel,.teExample{background:#fffffff0}
+.teNav{border-right:1px solid var(--rule);display:flex;flex-direction:column;gap:18px;overflow:auto;padding:24px 18px}
+.teNav h2{font-size:16px}
+.teNav>.link{margin-top:auto}
+.templateStudio :is(input,textarea,select){max-width:100%;min-width:0;background:white;border:1px solid var(--frame);padding:8px 10px;line-height:1.4;font-size:14px;border-radius:10px;transition:border-color .15s}
+.templateStudio :is(input,textarea,select):focus{outline:0;border-color:#5298ff;box-shadow:0 0 0 3px #1977ff17}
+.templateStudio :is(input,textarea,select):invalid{border-color:#e46062}
+.templateStudio :is(input[type=search],.teField>input,.teField>select,.teRule>select,.teRule>input:not([type=checkbox])){width:100%}
+.templateStudio select{height:37px;cursor:pointer;text-overflow:ellipsis}
+.templateStudio textarea{min-height:60px;max-height:42vh;line-height:1.7;resize:vertical;padding:10px 12px;background:#fbfcff}
+.teField{display:flex;flex-direction:column;min-width:0;gap:6px}
+.teField>span{color:#5c6b82;font-size:13px;justify-content:space-between;font-weight:510}
+.teField.wide{grid-column:1/-1}
+.teRestore{font-size:11px;color:var(--blue)}
+.tePair{min-width:0;gap:6px}
+.tePair input,.tePair select{flex:1}
+.tePair input[type=number]{max-width:5em}
+.tePair small{flex:none}
+.teColor{height:37px;min-width:0;width:100%;gap:7px;padding:0 9px;background:#fff;border:1px solid var(--frame);border-radius:10px;font-size:14px}
+.teColor:hover{border-color:#82b2fa}
+.teColor>i,.teInk{width:20px;height:20px;flex:none;border-radius:6px;box-shadow:inset 0 0 0 1px #15295624}
+.teInherit{background:linear-gradient(135deg,transparent 44%,#e56b66 45% 55%,transparent 56%)}
+.teInk{width:12px;height:12px;border-radius:4px;margin:0 4px 0 7px;vertical-align:-1px}
+.teColor>span{overflow:hidden;text-overflow:ellipsis}
+.teColor>svg{width:15px;margin-left:auto;color:#64718a}
+#modal:has(.tePalette){width:min(390px,94vw)}
+.teColorSample{display:flex;align-items:center;gap:16px;font-size:14px;color:#52617a}
+.teColorSample strong{padding:10px 16px;font-size:18px;border-radius:12px;box-shadow:inset 0 0 0 1px #15295612}
+.tePalette{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:clamp(5px,1.7vw,9px);margin:19px 0}
+.teSwatch{aspect-ratio:1;border-radius:24%;box-shadow:inset 0 0 0 1px #14295518}
+.teSwatch:hover{transform:scale(1.09)}
+.teSwatch[aria-pressed=true]{outline:2px solid var(--blue);outline-offset:2px}
+.teSwatch svg{width:17px;height:17px;border-radius:50%;padding:2px;background:white;color:#1b2338;stroke-width:3;box-shadow:0 1px 3px #0003}
+.teColorActions{display:flex;align-items:center;gap:14px;flex-wrap:wrap;border-top:1px solid var(--rule);padding-top:14px}
+.teColorActions .link{font-size:13px;min-height:34px}
+.teColorActions [aria-pressed=true]{font-weight:600;text-decoration:underline;text-underline-offset:4px}
+.teCustomColor{position:relative;display:flex;gap:7px;align-items:center;margin-left:auto;padding:7px 10px;font-size:14px;border-radius:12px;background:#edf3ff;color:#125cc6;cursor:pointer}
+.teCustomColor:before{content:"";width:18px;height:18px;border-radius:50%;background:conic-gradient(#f55569,#ffbd39,#75cb58,#1ecbbd,#3d87ff,#aa5cf5,#f55569)}
+.teCustomColor:focus-within{outline:3px solid #207cff70;outline-offset:2px}
+.teCustomColor input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
+.teOutline,.teGroups{display:flex;flex-direction:column;gap:4px}
+.teOutline button,.teGroups button{width:100%;padding:10px 12px;justify-content:flex-start;text-align:left;font-size:14px;white-space:normal;overflow-wrap:anywhere;border-radius:11px}
+.teOutline button[aria-current=true],.teGroups button[aria-pressed=true]{background:#eaf2ff;color:var(--accent);font-weight:600}
+.teCenter{display:flex;flex-direction:column;min-height:0}
+.teContentBar{padding:16px 22px 4px;gap:10px}
+.teSegment{background:#e5eaf3c9;border-radius:12px;padding:3px;gap:3px}
+.teSegment button{padding:6px 13px;font-weight:500;font-size:13px;color:#64718a;flex:1;border-radius:9px}
+.teSegment button[aria-pressed=true]{background:white;box-shadow:0 1px 3px #12295015,0 1px 6px #18294d0a;color:var(--blue)}
+.teContentBar .link{font-size:13px}
+.teViewer{display:flex;flex-direction:column;flex:1;min-height:0;position:relative}
+.tePageBar{justify-content:center;gap:10px;color:#61708a;font-size:13px;min-height:44px;font-variant-numeric:tabular-nums}
+.tePageBar .icon{background:#ffffffa6;width:29px;height:29px;border-radius:50%}
+.tePageBar .icon:hover{background:#e2eeff;color:var(--blue)}
+.tePageBar input{width:48px;padding:4px;text-align:center;appearance:textfield;border-radius:8px;font-size:13px}
+.tePageBar input::-webkit-inner-spin-button{appearance:none}
+.tePageMessage{color:#526685;font-size:13px;padding:6px;text-align:center;overflow-wrap:anywhere}
+.tePages{overflow:auto;padding:4px 22px 30px}
+.tePaper{position:relative;margin:0 auto;max-width:880px;background:white;box-shadow:0 1px 2px #2e416019,0 6px 20px #233c6e10}
+.tePaper canvas{display:block;width:100%}
+.teOverlay{position:absolute;inset:0}
+.teHit{position:absolute;color:transparent;overflow:hidden;white-space:nowrap;user-select:none;border-radius:2px;justify-content:start}
+.teHit:is(:hover,.current){background:#3789ff22;outline:1px solid #368bff87;outline-offset:1px}
+.teHit.current{background:#368cff30}
+.teHit:focus-visible{outline:2px solid var(--blue)}
+.teInspector{display:flex;flex-direction:column;border-left:1px solid var(--rule)}
+.teInspectBody{overflow:auto;padding:20px;display:flex;flex-direction:column;gap:16px}
+.teInspector>.link{border-top:1px solid var(--rule);padding:10px 12px}
+.teProperties,.teMatch{display:grid;gap:14px}
+.teFields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.teMatch button{white-space:normal;text-align:left;justify-content:start}
+.teSource{font-size:13px;color:#53627c;overflow-wrap:anywhere}
+.teSource summary{cursor:pointer;color:var(--blue)}
+.teSource p{margin-top:8px}
+.teSource small{font-size:12px}
+.teStructure{overflow:auto;background:white;border-radius:15px;margin:18px 22px;padding:clamp(15px,3vw,40px);box-shadow:var(--shadow)}
+.teBlock{width:100%;min-height:35px;text-align:left;justify-content:start;white-space:pre-wrap;overflow-wrap:anywhere;display:block;padding:6px 8px;line-height:1.65}
+.teBlock:hover,.teBlock[aria-pressed=true]{background:#e9f3ff;outline:1px solid #7eaff5}
+.teHeading{font-size:22px;font-weight:600;margin-bottom:12px}
+.teStructure table{width:100%;border-collapse:collapse;margin:16px 0;table-layout:fixed;font-size:14px}
+.teStructure td{border:1px solid #d6e0f0;padding:0}
+.teStructure tr:first-child{background:#f1f6fc;font-weight:600}
+.formatStudio .teBoard{grid-template-columns:clamp(194px,17vw,259px) minmax(0,1fr) clamp(335px,30vw,555px);gap:18px;max-width:1800px;width:100%;margin:0 auto;padding:20px}
+.formatStudio .teNav,.teRulePanel,.teExample{border:1px solid #dee5f283;box-shadow:var(--shadow);border-radius:21px}
+.teGroups{gap:7px}
+.teGroups button{font-size:15px;gap:13px}
+.teGroups small{font-size:11px;color:inherit;font-weight:500;opacity:.65;font-variant-numeric:tabular-nums}
+.teRulePanel{padding:20px clamp(16px,1.6vw,28px);overflow:auto}
+.teRulePanel>.teRow{min-height:40px;margin-bottom:17px}
+.teRulePanel .teRow>select{min-width:145px}
+.teRulePanel .teRegion select{min-width:0;flex:1}
+.teRules{display:grid;min-width:415px}
+.teRule{display:grid;grid-template-columns:34px minmax(70px,1fr) minmax(148px,2.2fr) minmax(74px,1fr);gap:12px;padding:10px 3px;align-items:center;font-size:14px;border-bottom:1px solid var(--rule)}
+.teRuleHead{color:var(--gray);font-size:12px}
+.teRule>input[type=checkbox]{appearance:none;border:0;height:20px;width:33px;margin:0;position:relative;padding:0;border-radius:22px;background:#d7dde6;cursor:pointer}
+.teRule>input[type=checkbox]:checked{background:var(--blue)}
+.teRule>input[type=checkbox]:before{content:'';height:16px;width:16px;border-radius:50%;background:white;position:absolute;left:2px;top:2px;box-shadow:0 1px 3px #24325233;transition:transform .16s}
+.teRule>input[type=checkbox]:checked:before{transform:translateX(13px)}
+.teRule.teOff :is(select,input:not([type=checkbox])),.teRule.teOff>span{color:#8693a8}
+.teRule.teOff :is(select,input:not([type=checkbox])){background:#f9faff}
+.teRule>select:last-child{font-size:13px;color:#52617a;background:#f8faff;border-color:transparent}
+.teFootnote{font-size:12px;line-height:1.7;color:#687690}
+.teRulePanel>.teFootnote,.teRegion{margin-top:16px}
+.teRegion{padding-top:16px;border-top:1px solid var(--frame)}
+.teRegion .teField{margin-top:10px}
+.teExample{display:flex;flex-direction:column;gap:10px;padding:19px;min-height:0;overflow:auto}
+.teExample .teViewer{border-radius:14px;background:#eff3fa;min-height:260px}
+.teExample .tePages{padding:5px 14px 14px}
+.teSpecimen{background:#f6f9ff;border-radius:12px;border:1px solid #edf2fa;padding:14px 17px;max-height:100px;overflow:auto;overflow-wrap:anywhere;flex:none}
+.teExample .teRow .link{font-size:13px}
+@media(max-width:1100px){
+ .formatStudio .teBoard{grid-template-columns:168px minmax(0,1fr) 285px;gap:10px;padding:12px}
+ .formatStudio .teNav,.teExample,.teRulePanel{padding:14px}
+ .teBar .teCaption{display:none}
+ .teNav,.teInspectBody{padding:14px}
+ .teBoard{grid-template-columns:165px minmax(0,1fr) 302px}
+ .teRow.teContentBar{flex-wrap:wrap;padding-inline:13px}
+}
+@media(max-width:950px){
+ .teBoard,.formatStudio .teBoard{grid-template-columns:minmax(0,1fr) minmax(275px,36%);grid-template-rows:auto minmax(0,1fr);gap:10px;padding:10px}
+ .teNav,.formatStudio .teNav{grid-column:1/-1;flex-direction:row;gap:12px;align-items:center;padding:9px 12px;border:0;border-radius:14px}
+ .teNav :is(.teFootnote,.teSource,h2,.teField>span){display:none}
+ .teNav input,.teNav .teField{max-width:148px;flex:none}
+ .teGroups,.teOutline{flex-direction:row;overflow:auto}
+ .teGroups button,.teOutline button{width:auto;white-space:nowrap;padding:7px 11px!important}
+ .teGroups small{display:none}
+ .teInspector{border-radius:14px}
+ .teNav>.link{font-size:12px;margin-top:0}
+ .teBar .secondary,.teBar .primary{padding-inline:12px}
+ .teBar{gap:6px}
+ .teBar .teStatus{display:none}
+ .tePages{padding-inline:8px}
+}
+@media(max-width:740px){
+ .teBar{flex-wrap:wrap;padding:9px 12px}
+ .teBar h1{font-size:15px}
+ .teBar .teActions{margin-left:auto;gap:6px}
+ .teBar .primary,.teBar .secondary{font-size:13px;height:32px;padding-inline:12px}
+ .teBar .teActions svg{display:none}
+ .teBoard,.formatStudio .teBoard{display:flex;flex-direction:column;overflow:auto;gap:9px;overscroll-behavior:auto}
+ .teBoard>*,.teNav,.teRulePanel,.teInspectBody,.teExample,.teStructure{flex:none;overflow:visible;overscroll-behavior:auto}
+ .teBoard .teNav,.teRulePanel{overflow:auto}
+ .teContentBar{padding-top:6px}
+ .teInspector{display:block}
+ .teCenter .teViewer{min-height:140px;max-height:50dvh}
+ .teStructure{margin:10px;overflow:auto;max-height:55dvh}
+ .teRule{grid-template-columns:32px minmax(60px,1fr) minmax(96px,2fr) 62px;gap:6px;font-size:12px}
+ .teRules{min-width:300px}
+ .teRule :is(input,select){font-size:12px;padding-inline:4px}
+ .teRule .teColor{font-size:12px;gap:4px;padding:0 5px}
+ .teRule .teColor>svg{width:12px}
+ .teRule .tePair{flex-wrap:wrap}
+ .teExample .teViewer{min-height:440px}
+ .teViewer .tePages{overscroll-behavior:auto}
+}

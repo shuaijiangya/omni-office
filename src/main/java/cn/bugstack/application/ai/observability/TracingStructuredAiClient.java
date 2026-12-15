@@ -35,6 +35,8 @@ public final class TracingStructuredAiClient implements StructuredAiClient {
         this.clock = clock;
     }
 
+    @Override public String modelName() { return model; }
+
     @Override
     public String generateJson(StructuredAiRequest request) {
         Instant started = clock.instant();

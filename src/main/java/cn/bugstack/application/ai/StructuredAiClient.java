@@ -8,4 +8,9 @@ package cn.bugstack.application.ai;
 public interface StructuredAiClient {
 
     String generateJson(StructuredAiRequest request);
+
+    /** Bind one queued authoring turn to a single provider, including its retries and subtasks. */
+    default StructuredAiClient snapshot() { return this; }
+
+    default String modelName() { return ""; }
 }

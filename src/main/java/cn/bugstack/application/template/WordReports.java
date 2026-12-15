@@ -24,6 +24,7 @@ public final class WordReports {
     private final WordWorkspaceStore store;
     private final FileWordContentTemplates sources;
     private final StructuredAiClient model;
+    private final WordEditPlans editPlans;
     private final Object[] locks = Stream.generate(Object::new).limit(64).toArray();
 
     WordReports(Path root, FileWordContentTemplates sources, StructuredAiClient model,WordWorkspaceStore store) {
@@ -31,7 +32,10 @@ public final class WordReports {
         this.root=root;
         this.sources=sources;
         this.model=model;
+        this.editPlans=new WordEditPlans(this,sources,model,store);
     }
+
+    public WordEditPlans editPlans() { return editPlans; }
 
     /** 以当前原件及已保存的样式新建报告。名称仅用于展示。
      * @param sourceId 同租户已识别的文档编号
@@ -354,12 +358,12 @@ public final class WordReports {
         return result;
     }
 
-    private FileWordContentTemplates snapshot(ObjectNode state) {
+    FileWordContentTemplates snapshot(ObjectNode state) {
         return new FileWordContentTemplates(directory(state.required("id").asText()).resolve("records"),model,store,state.required("id").asText());
     }
 
     private Object lock(String id) { return locks[Math.floorMod(id.hashCode(),locks.length)]; }
-    private Path directory(String id) {
+    Path directory(String id) {
         if (id==null || !UUID.fromString(id).toString().equals(id)) throw new IllegalArgumentException("报告编号无效");
         return root.resolve(id);
     }
@@ -374,7 +378,7 @@ public final class WordReports {
      * @throws ConcurrentModificationException 已有更新抢先提交
      * @throws IOException 报告不存在或状态文件读取失败
      */
-    private ObjectNode current(String id,JsonNode request) throws IOException {
+    ObjectNode current(String id,JsonNode request) throws IOException {
         var state=load(directory(id));
         if (request==null || !request.path("expectedRevision").isIntegralNumber())
             throw new IllegalArgumentException("缺少草稿修订号");
@@ -386,6 +390,19 @@ public final class WordReports {
         int revision=state.required("revision").intValue();
         state.put("revision",Math.incrementExact(revision));
         store.write(Change.compare(REPORT,"",state.required("id").asText(),revision,state));
+    }
+
+    void acceptEditPlan(ObjectNode state,ObjectNode draft,ObjectNode plan,long planRevision) throws IOException {
+        validateDraft(draft);
+        var source=sourceRecord(state);
+        ReportColumnRequirements.validate(source,draft.path("tablePlans"));
+        state.set("draft",draft);
+        pruneMaterialEvidence(state,source);
+        int revision=state.required("revision").intValue();
+        state.put("revision",Math.incrementExact(revision));
+        String id=state.required("id").asText();
+        store.write(Change.compare(REPORT,"",id,revision,state),
+                Change.compare(EDIT_PLAN,id,plan.required("id").asText(),planRevision,plan));
     }
     private static void discardStage(Path stage) throws IOException {
         if (!Files.exists(stage)) return;

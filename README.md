@@ -1,5 +1,24 @@
 # Omni Office
 
+## 启动 Spring Boot 报告工作台
+
+应用在 [report-studio](report-studio)，启动类为 [StudioApplication.java](report-studio/src/main/java/cn/bugstack/studio/StudioApplication.java)。工作台用 AgentScope 生成报告、按章修订并核对资料引文，提供内容模板和样式模板的可视化编辑器。
+
+1. 准备 JDK 17 以上版本，推荐 JDK 21。按 [Aspose 依赖脚本](scripts/bootstrap-aspose.sh) 的要求将两个 JAR 放到 `lib/`。
+2. 在 IntelliJ IDEA 中打开根目录的 [pom.xml](pom.xml)，将项目和 Maven 的 JDK 设为 21，在 Maven 窗口点 **Reload All Maven Projects**。默认导入四个模块，无需选择 profile。
+3. 选中运行配置 **Report Studio**，或运行 `StudioApplication.main`。打开 [http://127.0.0.1:18149/](http://127.0.0.1:18149/)。
+
+也可设置 `JAVA_HOME` 后在根目录运行 `scripts/run-report-studio.sh`。手动构建与运行使用以下命令。
+
+```bash
+mvn -pl report-studio -am -DskipTests package
+java -jar report-studio/target/report-studio.jar
+```
+
+[工作台与模型设置](docs/report-studio.md) · [Word 生成和章节修订](docs/word-report-agent.md) · [AgentScope 双模板批量生成](docs/agentscope-report.md)
+
+## 文档生成与报告编排
+
 Omni Office 是一个面向 Java 应用的 Office 文档生成与报告编排项目。项目在 Aspose Words、Aspose Diagram 之上提供了更稳定的领域模型、Builder API 和报告模块机制，使业务代码不需要直接操作 Word 游标、段落节点或底层 OOXML。
 
 当前项目同时支持三类入口：现有强类型 `export` 业务报告、内部 AI 生成，以及面向外部模型的
@@ -75,7 +94,7 @@ DocumentSpec、DiagramSpec、工件目录和统一 export 的校验。
 
 | 技术 | 版本/用途 |
 | --- | --- |
-| Java | 源码与运行基线为 Java 11；编译使用 `--release 11`，本机 JDK 11 已验证主要生成链路 |
+| Java | 完整构建要求 JDK 17 以上，推荐 JDK 21。Office 和 agent-framework 保留 `--release 11` |
 | Maven | 项目构建、依赖描述和测试执行 |
 | Aspose Words for Java | DOCX 创建、Word 域、目录、页眉页脚、分节和 PDF 转换 |
 | Aspose Diagram for Java | VSDX 图形生成与编辑 |
@@ -90,6 +109,16 @@ DocumentSpec、DiagramSpec、工件目录和统一 export 的校验。
 ## 项目结构
 
 ```text
+omni_office/
+├── pom.xml                 # Maven 父工程，默认导入以下四个模块
+├── report-studio/          # Spring Boot 工作台
+│   ├── src/main/java/cn/bugstack/studio/StudioApplication.java
+│   └── src/main/resources/ # application.properties、页面和内置 Word 模板
+├── agentscope-report/      # AgentScope 工作流与双模板生成
+├── agent-framework/        # 工具调用、权限与执行记录
+├── office-app/             # 文档引擎模块，使用下方的根目录 src
+└── src/                    # 文档引擎源码、资源和测试
+
 src/main/java/cn/bugstack
 ├── application             # DocumentSpec、模板、AI、外部工具、HTTP 与治理应用层
 ├── protocol                # 对外 DocumentSpec/DiagramSpec 协议对象
@@ -187,7 +216,7 @@ Section 3 的首个正文元素及其样式由第一个业务模块决定，框�
 
 ### 前置要求
 
-- JDK 11 或更高版本。
+- JDK 17 或更高版本，推荐 JDK 21。
 - Maven 3.6.3 或更高版本。
 - Aspose Words 26.6 和 Aspose Diagram 26.6 对应 JAR。
 
@@ -522,8 +551,8 @@ ollama run qwen3.5:2b
 编译并生成 Word 与 HTML 演示文档：
 
 ```bash
-mvn -q -DskipTests compile \
-  dependency:build-classpath -Dmdep.outputFile=target/runtime-classpath.txt
+mvn -q -pl office-app -am -DskipTests package \
+  dependency:build-classpath -Dmdep.outputFile="$PWD/target/runtime-classpath.txt"
 
 read -r OMNI_OFFICE_CP < target/runtime-classpath.txt
 java -cp "target/classes:$OMNI_OFFICE_CP" \
@@ -544,7 +573,7 @@ DocumentSpec 映射和安全校验，再由统一 export 生成两个格式。�
 JAVA_HOME=/Library/Java/JavaVirtualMachines/jdk-11.0.17.jdk/Contents/Home \
   /Users/luojiang/maven/apache-maven-3.6.3/bin/mvn \
   -Dmaven.repo.local=/Users/luojiang/maven/repository \
-  -Dtest=OllamaFreeformReportExampleTest \
+  -pl office-app -am -Dtest=OllamaFreeformReportExampleTest \
   -Domni.ai.ollama.integration=true test
 ```
 
@@ -672,7 +701,7 @@ Word 样式模板库支持浏览器直接访问 `/word-style-templates`，所有
 
 数据库由环境变量 `OMNI_WORD_DB_TYPE` 选择，重启服务后生效。SQLite 取值为 `sqlite`。PostgreSQL 取值为 `postgres`，另需设置 `OMNI_WORD_DB_URL`（JDBC 地址），以及连接需要的 `OMNI_WORD_DB_USERNAME` 和 `OMNI_WORD_DB_PASSWORD`。数据库需已创建，连接用户应有创建工作台表及读写记录的权限。生成任务与 Webhook 的原有连接配置为 `OMNI_OFFICE_DATABASE_*`。
 
-**迁移已有工作台到另一种数据库**。停止相关实例的写入，为每个租户运行一次以下命令。目标租户须为空，复制失败时事务回滚。迁移保留原件、版本文件和来源数据库。示例假设已有包含运行依赖的 `target/runtime-classpath.txt`（可由 Maven 的 `dependency:build-classpath -Dmdep.outputFile=target/runtime-classpath.txt` 生成）。
+**迁移已有工作台到另一种数据库**。停止相关实例的写入，为每个租户运行一次以下命令。目标租户须为空，复制失败时事务回滚。迁移保留原件、版本文件和来源数据库。示例假设已有包含运行依赖的 `target/runtime-classpath.txt`（可由 Maven 的 `package dependency:build-classpath -Dmdep.outputFile="$PWD/target/runtime-classpath.txt"` 生成）。
 
 ```sh
 export OMNI_WORD_SOURCE_TYPE=sqlite

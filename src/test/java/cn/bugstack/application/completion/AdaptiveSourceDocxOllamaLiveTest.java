@@ -11,6 +11,7 @@ import com.aspose.words.Table;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -22,9 +23,9 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 /** 真实 Ollama 调用：无槽位报告的正文、表格和原生图表自动补全。 */
+@EnabledIfSystemProperty(named = "ollama.adaptive.live", matches = "(?i)true")
 class AdaptiveSourceDocxOllamaLiveTest {
 
     private final ObjectMapper mapper = new ObjectMapper();
@@ -32,14 +33,14 @@ class AdaptiveSourceDocxOllamaLiveTest {
     /** 仅通过 JVM 开关运行，避免常规测试集依赖本地模型服务。 */
     @Test
     void completesUnmarkedReportWithRealOllama() throws Exception {
-//        assumeTrue(Boolean.getBoolean("ollama.adaptive.live"),
-//                "set -Dollama.adaptive.live=true to invoke the local model");
         Path root = Path.of("target", "adaptive-source-ollama").toAbsolutePath();
         Files.createDirectories(root);
         Path source = root.resolve("source.docx");
         Path output = root.resolve("completed.docx");
         Files.deleteIfExists(output);
-//        createSource(source);
+        if (Files.notExists(source)) {
+            createSource(source);
+        }
         assertTrue(Files.isRegularFile(source), "source DOCX does not exist: " + source);
         ObjectNode facts = facts();
         String modelName = System.getProperty("ollama.model", "qwen3.5:2b");
@@ -70,11 +71,9 @@ class AdaptiveSourceDocxOllamaLiveTest {
         assertTrue(!plan.getParagraphs().isEmpty(), "AI should add report prose");
         assertTrue(!plan.getTables().isEmpty() || !plan.getCells().isEmpty(),
                 "AI should complete the existing table: " + plan.getReason());
-//        assertTrue(!plan.getCharts().isEmpty(), "AI should add a chart from numeric facts");
         DocumentCompletionResult result = app.apply(source, output, plan);
         assertTrue(result.getParagraphsChanged() > 0);
         assertTrue(result.getRowsUpdated() + result.getRowsAppended() + result.getCellsChanged() > 0);
-//        assertTrue(result.getChartsInserted() > 0);
         Document completed = new Document(output.toString());
         completed.save(root.resolve("aspose-preview.pdf").toString());
         Table completedTable = completed.getFirstSection().getBody().getTables().get(0);
@@ -97,8 +96,6 @@ class AdaptiveSourceDocxOllamaLiveTest {
     /** 第二份真实样本：没有 Word 标题样式、没有表格和图表的普通文章。 */
     @Test
     void completesPlainArticleWithRealOllama() throws Exception {
-        assumeTrue(Boolean.getBoolean("ollama.adaptive.live"),
-                "set -Dollama.adaptive.live=true to invoke the local model");
         Path root = Path.of("target", "adaptive-source-ollama").toAbsolutePath();
         Files.createDirectories(root);
         Path source = root.resolve("plain-source.docx");

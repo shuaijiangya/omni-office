@@ -233,7 +233,7 @@ env JAVA_HOME=/Library/Java/JavaVirtualMachines/jdk-11.0.17.jdk/Contents/Home \
 env JAVA_HOME=/Library/Java/JavaVirtualMachines/jdk-11.0.17.jdk/Contents/Home \
   /Users/luojiang/maven/apache-maven-3.6.3/bin/mvn \
   -Dmaven.repo.local=/Users/luojiang/maven/repository \
-  -Dmdep.outputFile=target/structured-report-classpath.txt \
+  -pl office-app -am -DskipTests package -Dmdep.outputFile="$PWD/target/structured-report-classpath.txt" \
   org.apache.maven.plugins:maven-dependency-plugin:3.6.1:build-classpath
 /Library/Java/JavaVirtualMachines/jdk-11.0.17.jdk/Contents/Home/bin/java \
   -cp "target/classes:$(<target/structured-report-classpath.txt)" \

@@ -371,3 +371,20 @@ body:has(dialog[open]) #reader { overscroll-behavior: none; }
 #table-column-fields label { overflow-wrap: anywhere; }
 .material-item[data-defect=true] { border-left: 3px solid #ba6c1d; }
 .material-item [data-column-requirement=required] { font-weight: 650; color: #78420d; }
+#report-edit-plans > *, #plan-results, #plan-results > * { min-width: 0; }
+#plan-results, #plan-coverage, #plan-operations { display: grid; gap: 10px; }
+#report-edit-plans :is(p,h4) { margin: 0; overflow-wrap: anywhere; white-space: pre-wrap; }
+#report-edit-plans :is(.plan-check,.plan-action-bar), #plan-choices {
+  display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+}
+#report-edit-plans .plan-check { flex-wrap: nowrap; }
+#report-edit-plans input[type=checkbox] { flex: none; width: 16px; height: 16px; margin: 0; accent-color: var(--accent); }
+.plan-action-bar { justify-content: space-between; }
+.plan-history-bar { display: flex; align-items: end; flex-wrap: wrap; gap: 8px; }
+.plan-history-bar label { flex: 1 1 220px; min-width: 0; }
+.plan-item { display: grid; gap: 8px; min-width: 0; padding: 12px; border: 1px solid var(--line); border-radius: 6px; }
+.plan-item :is(a,button), #plan-download, #plan-preview { justify-self: start; text-align: start; color: var(--accent); overflow-wrap: anywhere; }
+.plan-item button { background: transparent; border: 0; padding: 0; font-weight: 500; }
+.plan-item button:hover, .plan-item a:hover { text-decoration: underline; }
+#plan-status, #plan-scope { color: var(--muted); }
+#plan-status:empty, #plan-scope:empty, #plan-choices:empty { display: none; }

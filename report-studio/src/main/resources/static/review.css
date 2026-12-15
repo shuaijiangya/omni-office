@@ -1,0 +1,101 @@
+/* Input review and the evidence panel share the Studio dialog and editor controls. */
+.composeTools,.planWaiting,.planTools,.planTop h3,.planLine{display:flex;align-items:center;gap:10px}
+.composeTools{gap:14px}
+#preflight{border-radius:10px;padding:6px 10px;background:#edf4ff;color:#185ac9;font-size:13px;font-weight:550}
+#preflight:hover{background:#deebff}
+#preflight svg{width:16px;height:16px}
+#modal:has(.inputCheck){width:min(660px,94vw)}
+.inputCheck{color:#263653;font-size:14px;line-height:1.6}
+.planWaiting{min-height:112px;justify-content:center}
+.planTop h3{font-size:17px;line-height:1.5}
+.planTop h3 svg{color:var(--blue)}
+.planTop small{display:block;margin:4px 0 0 29px}
+.planTotals{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));margin:16px 0;background:#eff5fe;border-radius:16px;padding:14px 4px}
+.planTotals div{display:grid;gap:1px;text-align:center}
+.planTotals div+div{border-left:1px solid #dbe6f5}
+.planTotals strong{font-size:23px;color:#154686;line-height:1.25;font-variant-numeric:tabular-nums}
+.planTotals small{font-size:12px;color:#526985}
+.planNotice{margin:14px 0;padding:12px 16px;background:#fff6e5;border:1px solid #f8e6c3;border-radius:12px;color:#85561a;font-size:13px}
+ul.planNotice{padding-left:30px}
+.planNotice li+li{margin-top:5px}
+.planTools{justify-content:space-between;flex-wrap:wrap;margin:19px 0 8px}
+.planTools .link,.planRequirements small{font-size:13px}
+.planList{border:1px solid var(--rule);border-radius:14px;padding:2px 14px;max-height:35dvh;overflow:auto}
+.planLine{justify-content:space-between;padding:10px 0}
+.planLine+.planLine{border-top:1px solid var(--rule)}
+.planLine>div{min-width:0}
+.planLine div small{display:block;font-size:12px}
+.planTables summary{margin-top:4px;color:#185ac9;font-size:12px;cursor:pointer}
+.planTables small{margin-top:5px;border-left:2px solid #bdd7fa;padding-left:8px;white-space:normal}
+.planRole{white-space:nowrap;font-size:12px;color:#697991;background:#f0f3f8;border-radius:8px;padding:3px 8px}
+.planRole[data-role=write],.planRole[data-role=target]{color:#1957b9;background:#e8f1ff}
+.planRole[data-role=reference]{color:#106852;background:#ddf6f0}
+.planRequirements{margin-top:17px;padding-bottom:15px;border-bottom:1px solid var(--rule)}
+.planRequirements summary{font-weight:550}
+.planRequirements ol{padding-left:24px;margin:9px 0;max-height:24dvh;overflow:auto}
+.planRequirements li+li{margin-top:5px}
+.planRequirements li::marker{color:#637c9d}
+.planExcerpt{padding:10px 0;border-bottom:1px solid var(--rule)}
+.planExcerpt summary small{margin-left:10px}
+.planExcerpt pre{font:inherit;font-size:13px;white-space:pre-wrap;overflow-wrap:anywhere;margin:10px 0 0;max-height:30dvh;overflow:auto;background:#f4f7fc;border-radius:10px;padding:12px}
+.planFooter{flex-wrap:wrap;box-shadow:0 -6px 12px #23344f05;border-top:1px solid var(--rule)}
+.evidenceList{margin:18px 0}
+.evidenceList small{display:block;line-height:1.6}
+.record .toRevision{font-size:13px;margin-top:10px}
+.record .priorQuote{color:#65738d;background:#f4f6fb;white-space:pre-wrap;border-radius:8px;font-size:13px;padding:8px}
+#regenerate{font-size:13px;font-weight:550;gap:5px;padding:7px 0}
+#revise footer .primary{margin-left:auto}
+.reviewActions,.sourceActions,.qualityItem,.qualityTitle{display:flex;align-items:center;gap:10px}
+.reviewActions{flex-wrap:wrap;margin-bottom:12px}
+.reviewActions .secondary{flex:1;padding:0 10px;font-size:13px;height:36px;gap:5px}
+.reviewActions svg{width:16px;height:16px}
+#modal:has(.delivery){width:min(632px,94vw)}
+.delivery{font-size:14px;line-height:1.65;color:#273653}
+.delivery .link{font-size:13px}
+.delivery .scope{margin:12px 0;align-items:stretch}
+.delivery .scope label{min-width:0}
+.delivery .scope select{width:100%}
+.regeneration h3{margin:18px 0 9px}
+.onlyTables{display:flex;align-items:center;gap:8px;margin-top:12px;cursor:pointer;font-size:13px}
+.onlyTables input{appearance:auto;width:16px;height:16px;accent-color:var(--blue);flex-shrink:0}
+.regenerateSummary,.qualityTitle{padding:12px 15px;background:#eef5ff;color:#225296;border-radius:13px}
+.regenerateSummary{font-size:13px}
+.deliveryFooter{flex-wrap:wrap;gap:12px;border-top:1px solid var(--rule);z-index:1}
+.qualityTitle{background:#e9f8f0;color:#116b4d;margin-bottom:5px}
+.qualityTitle strong{font-size:16px}
+.qualityTitle small{margin-left:auto;color:inherit}
+.qualityItem{align-items:flex-start;justify-content:space-between;padding:12px 2px;border-bottom:1px solid var(--rule)}
+.qualityItem p,.sourceGroup small{color:#59708b;font-size:13px;line-height:1.55}
+.qualityItem details{margin-top:6px;font-size:13px}
+.qualityStatus{padding:3px 10px;font-size:12px;font-weight:550;border-radius:9px;white-space:nowrap;background:#e9f8f0;color:#116b4d}
+.qualityStatus[data-status=info]{background:#eff2f7;color:#536887}
+.qualityTitle[data-status=review],.qualityStatus[data-status=review]{background:#fff3dc;color:#86490a}
+.qualityTitle[data-status=blocked],.qualityStatus[data-status=blocked]{background:#ffedec;color:#a82722}
+.sourceGroup+.sourceGroup{margin-top:22px;border-top:1px solid var(--rule);padding-top:18px}
+.sourceSnapshot{padding:7px 0;font-size:13px}
+.sourceSnapshot small{display:block;margin-top:4px;font-size:12px}
+.sourceSnapshot summary,.qualityItem summary{color:#185ac9;cursor:pointer}
+.sourceExcerpt{margin:9px 0 0;max-height:28dvh;overflow:auto;background:#f2f6fc;border-radius:11px;padding:13px;white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;font-size:13px}
+.sourceExcerpt mark{background:#ffe09b;color:#693900}
+.sourceMatch{margin:10px 0 0;padding:12px 14px;border:1px solid #dfe7f2;border-radius:13px;background:white}
+.sourceTarget{margin:2px 0 10px;font-weight:550}
+.sourceMatch blockquote{margin:4px 0 12px;border-left:3px solid #89b4fc;padding-left:11px}
+.sourceActions{justify-content:space-between}
+@media(max-width:600px){
+  #create>header{flex-wrap:wrap;gap:8px}
+  .composeTools{gap:8px;margin-left:auto}
+  #preflight{font-size:12px;padding:6px 8px}
+  .planTotals small{font-size:11px}
+  .planTotals div{padding:0 3px}
+  .planFooter .primary,.planFooter .secondary{padding:0 12px;font-size:13px}
+  .deliveryFooter{gap:9px}
+  .deliveryFooter .primary,.deliveryFooter .secondary{padding:0 10px;font-size:13px;height:38px}
+  .deliveryFooter svg{display:none}
+  .delivery .scope{flex-direction:column}
+  .sourceMatch{padding:10px}
+}
+@media(max-width:430px){
+  .composeTools svg{display:none}
+  .planTotals{grid-template-columns:1fr 1fr;row-gap:12px}
+  .planTotals div:nth-child(3){border-left:0}
+}

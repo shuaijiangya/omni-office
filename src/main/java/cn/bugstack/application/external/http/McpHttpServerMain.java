@@ -103,7 +103,7 @@ public final class McpHttpServerMain {
         }
         McpHttpServer server;
         GenerationQuotaPolicy quotaPolicy = quotaPolicy(env);
-        StructuredAiClient aiClient = internalAiClient(env, dataRoot);
+        StructuredAiClient aiClient = configuredAiClient(env, dataRoot);
         try {
             server = new McpHttpServer(config, authenticator,
                     new JsonLinesAuditLog(dataRoot.resolve("audit/events.jsonl")),
@@ -118,6 +118,33 @@ public final class McpHttpServerMain {
         server.start();
         System.err.println("Omni Office HTTP service listening on http://" + host + ":" + server.getAddress().getPort());
         new CountDownLatch(1).await();
+    }
+
+    /** Share the same provider selection and credential boundaries with the local report studio. */
+    public static StructuredAiClient configuredAiClient(Map<String,String> env, Path dataRoot) throws java.io.IOException {
+        return withSrsModel(env, internalAiClient(env, dataRoot));
+    }
+
+    /** Limit an optional local SRS credential to the official endpoint, never the general provider. */
+    static StructuredAiClient withSrsModel(Map<String,String> env, StructuredAiClient general) throws java.io.IOException {
+        String file = blankToNull(env.get("OMNI_OFFICE_SRS_OPENAI_KEY_FILE"));
+        if (file == null) return general;
+        String key = java.nio.file.Files.readString(Path.of(file)).strip();
+        if (key.isBlank()) throw new IllegalArgumentException("SRS model key file is empty");
+        var srs = new OpenAiCompatibleStructuredAiClient(env.getOrDefault("OMNI_OFFICE_SRS_MODEL","gpt-4.1-mini"),key);
+        return authoringClient(srs,general);
+    }
+
+    /** Keep report-only credentials separate from unrelated AI operations. */
+    public static StructuredAiClient authoringClient(StructuredAiClient srs,StructuredAiClient general) {
+        return request -> {
+            if (request.getOperation().startsWith("word_agent_")
+                    || "srs_draft".equals(request.getOperation()) || "srs_edit".equals(request.getOperation())
+                    || "srs_review".equals(request.getOperation()) || "srs_template".equals(request.getOperation()))
+                return srs.generateJson(request);
+            if (general == null) throw new IllegalStateException("未配置通用模型");
+            return general.generateJson(request);
+        };
     }
 
     static HttpAuthenticator apiKeyAuthenticator(String configuration) {

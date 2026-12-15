@@ -28,6 +28,7 @@ public final class AgentReports {
     private final FileWordContentTemplates contents;
     private final StructuredAiClient model;
     private final ReportDocumentLibrary library;
+    final SrsAuthoring authoring;
     public AgentReports(Path root,WordWorkspaceStore store,FileWordFormatTemplates styles,StructuredAiClient model) {
         this(root, store, styles, model, null);
     }
@@ -42,6 +43,7 @@ public final class AgentReports {
                         StructuredAiClient model, String documentLibraryUrl) {
         this.root=root;this.store=store;this.styles=styles;this.contents=contents;this.model=model;
         this.library=new ReportDocumentLibrary(documentLibraryUrl);
+        this.authoring=new SrsAuthoring(root.resolve("authoring"),store,styles,model,contents);
     }
 
     public ObjectNode upload(String name,byte[] bytes) throws IOException {
@@ -190,7 +192,7 @@ public final class AgentReports {
     private ObjectNode storeMaterial(String name, byte[] bytes, String id, ObjectNode source, String digest) throws IOException {
         ObjectNode parsed=AgentMaterials.parse(name,bytes);
         validateBlocks(parsed.path("blocks"));
-        parsed.put("id",id).put("name",name).put("blockCount",parsed.required("blocks").size())
+        parsed.put("id",id).put("name",name).put("sizeBytes",bytes.length).put("blockCount",parsed.required("blocks").size())
                 .put("createdAt",Instant.now().toString()).put("sha256",digest);
         if (source != null) parsed.set("source", source);
         int tables=0,images=0;
@@ -211,6 +213,57 @@ public final class AgentReports {
     public ObjectNode material(String id)throws IOException{
         var record=store.get(AGENT_MATERIAL,"",id);record.remove("file");return record;
     }
+    public ObjectNode materialPreview(String id)throws IOException{
+        var data=material(id);
+        return WordDraft.excerpt(data).put("name",data.get("name").asText()).put("sha256",data.get("sha256").asText());
+    }
+
+    public synchronized ObjectNode renameMaterial(String id,String name)throws IOException{
+        var data=store.get(AGENT_MATERIAL,"",id);
+        String old=data.get("name").asText();
+        if(name==null || name.isBlank() || name.length()>180 || name.contains("/") || name.contains("\\")
+                || name.codePoints().anyMatch(Character::isISOControl) || name.lastIndexOf('.')<=0
+                || old.lastIndexOf('.')<0 || !name.substring(name.lastIndexOf('.')).equalsIgnoreCase(old.substring(old.lastIndexOf('.'))))
+            throw new IllegalArgumentException("请输入有效的资料名称并保留原扩展名");
+        var summary=store.get(AGENT_MATERIAL_SUMMARY,"",id);
+        for(ObjectNode item:List.of(data,summary)){
+            item.put("name",name.strip());
+            if(old.equals(item.path("title").asText()))item.put("title",name.strip());
+        }
+        store.write(Change.update(AGENT_MATERIAL,"",id,data),Change.update(AGENT_MATERIAL_SUMMARY,"",id,summary));
+        return summary;
+    }
+
+    private Path materialPath(ObjectNode data)throws IOException{
+        String file=data.path("file").asText();
+        if(!file.startsWith(data.get("id").asText()+"-") || !file.endsWith(".source") || file.contains("/") || file.contains("\\"))
+            throw new NoSuchFileException("资料原件不存在");
+        Path original=root.resolve("materials").resolve(file);
+        if(Files.isSymbolicLink(original))throw new IOException("资料原件无效");
+        return original;
+    }
+
+    public String materialName(String id)throws IOException{
+        return store.get(AGENT_MATERIAL_SUMMARY,"",id).get("name").asText();
+    }
+
+    public byte[] materialSource(String id)throws IOException{
+        var data=store.get(AGENT_MATERIAL,"",id);
+        byte[] bytes=Files.readAllBytes(materialPath(data));
+        if(!data.get("sha256").asText().equals(sha(bytes)))throw new IOException("资料原件校验失败");
+        return bytes;
+    }
+
+    public synchronized void deleteMaterial(String id)throws IOException{
+        // Authoring sessions keep their own excerpts. Legacy reports still read the library on each revision.
+        for(var report:store.list(AGENT_REPORT,"").values())
+            for(var entry:report.path("materialIds"))
+                if(id.equals(entry.asText()))throw new IllegalArgumentException("已有报告仍引用这份原件，暂时无法删除");
+        var original=materialPath(store.get(AGENT_MATERIAL,"",id));
+        store.write(Change.delete(AGENT_MATERIAL,"",id),Change.delete(AGENT_MATERIAL_SUMMARY,"",id));
+        Files.deleteIfExists(original);
+    }
+
     public ArrayNode materials()throws IOException{return summaries(AGENT_MATERIAL_SUMMARY);}
     public ArrayNode reports()throws IOException{return summaries(AGENT_REPORT_SUMMARY);}
     private ArrayNode summaries(WordWorkspaceStore.Kind kind)throws IOException{

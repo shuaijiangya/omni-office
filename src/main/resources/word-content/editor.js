@@ -30,6 +30,7 @@ function filterChapters() {
 byId('chapter-search').addEventListener('input', filterChapters);
 
 byId('open-report').onclick = () => reportWorkspace.open(reportRecord, true);
+byId('open-word-agent').onclick = () => reportWorkspace.open(reportRecord, true, 'agent');
 byId('report-list-open').onclick = () => reportWorkspace.open(reportRecord);
 byId('open-format').onclick = () => {
   byId('recognized-format').hidden = false;
@@ -379,6 +380,7 @@ function showReport(data) {
   for (const slot of Object.values(data.format?.bindings || {}))
     slotLabels.set(slot.styleRef,(slotLabels.get(slot.styleRef) || '')+slot.text);
   byId('open-report').disabled = !data.format?.bindings;
+  byId('open-word-agent').disabled = !data.format?.bindings;
   const styles = Object.values(data.format?.wordImport?.templateStyles || {})
       .filter(style => style.totalSamples > 0);
   byId('open-format').disabled = !data.format?.native;
@@ -481,8 +483,7 @@ function alignParagraphs(old, texts) {
   const result=[];
   let left=0, right=0;
   function append(index,text) {
-    const anchor=old[index]?.anchor;
-    result.push(anchor ? {anchor,text} : {text});
+    result.push({...old[index],text});
   }
   while (left<Math.min(old.length,texts.length) && old[left].text===texts[left]) {
     append(left,texts[left]); left++;

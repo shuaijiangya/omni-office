@@ -1,4 +1,6 @@
 target
+**/target
+lib/omni-agent-framework.jar
 .git
 .idea
 *.docx
@@ -6,3 +8,8 @@ target
 *.vsdx
 *.png
 .env
+.env.*
+*.key
+**/*.key
+**/*.pem
+.report-studio

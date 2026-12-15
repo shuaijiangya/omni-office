@@ -206,8 +206,9 @@ final class WordRecognitionIndex {
                     if(anchor==null)continue;
                     JsonNode pages=document.at("/source/pagination/byAnchor").path(anchor);
                     update.setString(1,anchor);
-                    update.setObject(2,pages.has("startPage")?pages.get("startPage").asInt():null);
-                    update.setObject(3,pages.has("endPage")?pages.get("endPage").asInt():null);
+                    boolean exact=WordRecognitionRows.hasExactPages(pages);
+                    update.setObject(2,exact?pages.get("startPage").intValue():null);
+                    update.setObject(3,exact?pages.get("endPage").intValue():null);
                     update.setLong(4,revision);update.setInt(5,rows.getInt(1));update.addBatch();
                 }
             }

@@ -48,7 +48,7 @@ Word 二进制文件，且未加密、不含宏；仅把其他文件改名为 `.
 JAVA_HOME=/Library/Java/JavaVirtualMachines/jdk-11.0.17.jdk/Contents/Home \
   /Users/luojiang/maven/apache-maven-3.6.3/bin/mvn \
   -Dmaven.repo.local=/Users/luojiang/maven/repository \
-  -Dtest=AdaptiveSourceDocxOllamaLiveTest -Dollama.adaptive.live=true test
+  -pl office-app -am -Dtest=AdaptiveSourceDocxOllamaLiveTest -Dollama.adaptive.live=true test
 ```
 
 示例输出在 `target/adaptive-source-ollama/completed.docx`，审核计划在同目录的

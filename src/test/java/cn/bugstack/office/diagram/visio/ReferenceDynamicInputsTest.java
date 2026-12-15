@@ -4,6 +4,7 @@ import cn.bugstack.office.diagram.api.VisioDiagramArtifact;
 import cn.bugstack.office.diagram.model.DiagramType;
 import com.aspose.diagram.Diagram;
 import com.aspose.diagram.ArrowSizeValue;
+import com.aspose.diagram.ImageSaveOptions;
 import com.aspose.diagram.SaveFileFormat;
 import com.aspose.diagram.Shape;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -12,6 +13,7 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 import org.junit.jupiter.api.Test;
 
 import javax.imageio.ImageIO;
+import java.awt.GraphicsEnvironment;
 import java.awt.image.BufferedImage;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -98,8 +100,11 @@ class ReferenceDynamicInputsTest {
         Diagram diagram = new Diagram(artifact.getVsdxPath().toString());
         try {
             if (count == 9) {
+                // 坐标按 72 点/英寸设计。无图形界面时 Aspose 默认以 96 DPI 栅格化连线。
+                ImageSaveOptions png = new ImageSaveOptions(SaveFileFormat.PNG);
+                if (GraphicsEnvironment.isHeadless()) png.setResolution(72);
                 diagram.save(artifact.getVsdxPath().resolveSibling(
-                        artifact.getVsdxPath().getFileName() + ".visio.png").toString(), SaveFileFormat.PNG);
+                        artifact.getVsdxPath().getFileName() + ".visio.png").toString(), png);
             }
             Set<String> labels = new HashSet<>();
             int arrows = 0;

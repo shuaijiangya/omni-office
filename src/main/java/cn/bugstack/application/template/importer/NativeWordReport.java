@@ -171,6 +171,11 @@ public final class NativeWordReport {
      */
     public static byte[] export(Path source, JsonNode format, JsonNode edits, WordSectionEdits sections,
                                 JsonNode paragraphStyles, JsonNode tablePlans) throws IOException {
+        return export(source,format,edits,sections,paragraphStyles,tablePlans,com.fasterxml.jackson.databind.node.MissingNode.getInstance());
+    }
+
+    public static byte[] export(Path source, JsonNode format, JsonNode edits, WordSectionEdits sections,
+                                JsonNode paragraphStyles, JsonNode tablePlans,JsonNode proseGuards) throws IOException {
         if (!tablePlans.isMissingNode() && !tablePlans.isArray())
             throw new IllegalArgumentException("tablePlans 必须是数组");
         boolean expandTables = !tablePlans.isMissingNode() && !tablePlans.isEmpty();
@@ -196,10 +201,15 @@ public final class NativeWordReport {
             Element body = (Element) root.getElementsByTagNameNS(root.getNamespaceURI(), "body").item(0);
             NativeWordReport index = new NativeWordReport(body);
             Map<String,Element> positions = new HashMap<>();
-            if (sections.changesStructure() || !paragraphStyles.isEmpty()) index.paragraphs.forEach((paragraph,ids) -> {
+            if (sections.changesStructure() || !paragraphStyles.isEmpty() || !proseGuards.isEmpty()) index.paragraphs.forEach((paragraph,ids) -> {
                 for (String id : ids) {
                     if (bindings.has(id)) positions.put(bindings.get(id).required("anchor").asText(),paragraph);
                 }
+            });
+            proseGuards.fieldNames().forEachRemaining(anchor -> {
+                Element target=positions.get(anchor);
+                if(target==null || !WordSectionEdits.isProse(target))
+                    throw new IllegalArgumentException("不能覆盖带有域、书签、图片或修订记录的单元格："+anchor);
             });
             JsonNode extra=format.path("styleParagraphRefs");
             if(!extra.isEmpty()) {

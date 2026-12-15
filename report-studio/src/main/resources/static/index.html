@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#eff3ff">
+  <title>报告工作台 · Omni Office</title>
+  <link rel="icon" href="/mark.svg">
+  <link rel="stylesheet" href="/webkit/background-tint.css">
+  <link rel="stylesheet" href="/webkit/activity-indicator.css">
+  <link rel="stylesheet" href="/studio.css">
+  <link rel="stylesheet" href="/library.css">
+  <link rel="stylesheet" href="/visual.css">
+  <link rel="stylesheet" href="/review.css">
+  <script type="module" src="/studio.js"></script>
+</head>
+<body>
+<div id="app">
+  <button id="veil" aria-label="收起侧栏" tabindex="-1"></button>
+  <aside id="side" class="glass">
+    <header><a href="/" class="brand"><img src="/mark.svg" alt="" width="31" height="31">Omni Office</a>
+      <button class="icon toggleSide" title="收起侧栏" aria-label="收起侧栏" data-icon="sidebar"></button></header>
+    <nav>
+      <button class="new" id="newDoc" data-icon="new">新建报告</button>
+      <button id="search" data-icon="search">搜索报告<kbd>⌘ K</kbd></button>
+      <button id="library" data-icon="grid">模板库</button>
+      <button id="materials" data-icon="folder">参考资料</button>
+    </nav>
+    <div class="recents"><h2>最近报告</h2><div id="history"></div></div>
+    <button class="engine" id="modelSwitch" type="button" title="模型设置" aria-haspopup="dialog">
+      <span class="modelMark" data-icon="nodes"></span>
+      <span class="engineName"><strong id="runtime">AgentScope</strong><small id="model">正在连接…</small></span>
+      <span id="signal" role="status"></span><i data-icon="settings"></i>
+    </button>
+  </aside>
+  <main>
+    <div id="connection" role="status" hidden></div>
+    <div id="home">
+      <header class="homebar">
+        <button class="icon toggleSide opener" aria-label="展开侧栏" title="展开侧栏" data-icon="sidebar"></button>
+        <div class="homeTools">
+          <button class="guide" id="modelSettings" data-icon="settings" aria-haspopup="dialog">模型设置</button>
+          <button class="guide" id="help" data-icon="help">使用指南</button>
+        </div>
+      </header>
+      <section class="desk">
+        <div class="intro"><img src="/quill.svg" alt="" width="92" height="82"><h1>今天想写什么报告？</h1></div>
+        <form class="compose glass" id="create">
+          <header>
+            <div class="segments" aria-label="创作方式">
+              <button type="button" data-icon="spark" id="generate" aria-pressed="true">生成报告</button>
+              <button type="button" data-icon="edit" id="edit" aria-pressed="false">修改章节</button>
+            </div>
+            <div class="composeTools">
+              <button type="button" class="link" id="example" data-icon="wand">填入示例</button>
+              <button type="button" class="link" id="preflight" data-icon="verify" disabled><span>生成前检查</span></button>
+            </div>
+          </header>
+          <div id="scope" class="scope" hidden></div>
+          <textarea id="prompt" rows="3" aria-label="报告需求" maxlength="6000" required placeholder="描述你的报告需求，例如，为会议室预约系统编写软件设计说明，包括类设计、接口输入输出和异常处理…"></textarea>
+          <div id="chips"></div>
+          <footer>
+            <button type="button" id="attach" data-icon="clip">添加资料</button>
+            <span class="sep"></span>
+            <button type="button" id="template" data-icon="doc"><span id="chosen">选择模板</span><i data-icon="down"></i></button>
+            <button type="button" id="stylePick" data-icon="type"><span id="styleName">原生样式</span><i data-icon="down"></i></button>
+            <button type="submit" class="primary" id="start" title="⌘ / Ctrl + Enter" disabled><span>开始生成</span><i data-icon="up"></i></button>
+          </footer>
+        </form>
+        <section class="templates">
+          <header><h2>选择模板</h2><button id="all">全部模板<i data-icon="right"></i></button></header>
+          <div id="cards" class="cards"></div>
+        </section>
+      </section>
+    </div>
+    <section id="manager" aria-labelledby="managerTitle" hidden>
+      <div class="shelf">
+        <header class="managerHead">
+          <button class="icon toggleSide opener" aria-label="展开侧栏" title="展开侧栏" data-icon="sidebar"></button>
+          <div class="managerTitle"><h1 id="managerTitle" tabindex="-1"></h1><p id="managerIntro"></p></div>
+          <div id="managerActions"></div>
+        </header>
+        <button type="button" id="dropFiles" hidden>
+          <span class="folderArt" aria-hidden="true"><i></i><i></i><i></i></span>
+          <span><strong>拖放文件到这里，<b>或点击上传</b></strong><small>支持 Word、PDF、Excel、CSV、Markdown、TXT、JSON，单份最大 25 MiB</small></span>
+        </button>
+        <div class="collectionBar">
+          <div id="libraryTabs" aria-label="模板类型">
+            <button id="contentTab" data-icon="doc">内容模板<small id="contentCount"></small></button>
+            <button id="stylesTab" data-icon="type">样式模板<small id="styleCount"></small></button>
+          </div>
+          <div id="materialTitle" hidden><h2>资料列表</h2><small id="materialCount"></small></div>
+          <label class="findItem" data-icon="search"><input type="search" id="findItem" autocomplete="off"></label>
+        </div>
+        <div class="filterBar">
+          <div id="filters" aria-label="筛选"></div>
+          <div id="viewTools">
+            <button class="icon" id="gridView" title="卡片视图" aria-label="卡片视图" data-icon="grid"></button>
+            <button class="icon" id="listView" title="列表视图" aria-label="列表视图" data-icon="list"></button>
+          </div>
+          <select id="sortMaterials" aria-label="资料排序" hidden>
+            <option value="newest">最新上传</option><option value="oldest">最早上传</option><option value="name">按名称排序</option>
+          </select>
+        </div>
+        <div id="collection"></div>
+        <footer class="choiceBar glass">
+          <div id="selection"></div>
+          <button type="button" id="composeWith" class="primary"><span>返回创作</span><i data-icon="arrow"></i></button>
+        </footer>
+      </div>
+      <div id="dropMask" hidden><i data-icon="upload"></i><strong>松开以上传</strong></div>
+    </section>
+    <div id="editor" hidden>
+      <header class="editorbar glass">
+        <button class="icon toggleSide opener" aria-label="展开侧栏" title="展开侧栏" data-icon="sidebar"></button>
+        <button class="icon" id="back" title="返回工作台" aria-label="返回工作台" data-icon="left"></button>
+        <div class="title"><strong id="docName"></strong><small id="version"></small></div>
+        <div id="downloads"></div>
+      </header>
+      <div class="split">
+        <div class="canvas" id="canvas"><article id="paper"></article></div>
+        <section id="rail" class="glass">
+          <header class="tabs">
+            <button data-page="talk" data-icon="spark" aria-pressed="true">助手</button>
+            <button data-page="check" data-icon="verify">核对</button>
+            <button data-page="versions" data-icon="clock">版本</button>
+            <button class="icon" id="editorModel" data-icon="settings" title="模型设置" aria-label="模型设置" aria-haspopup="dialog"></button>
+          </header>
+          <div id="panel"></div>
+          <form id="revise">
+            <div id="editScope" class="scope"></div>
+            <textarea id="instruction" rows="3" aria-label="修改要求" placeholder="描述要增补、改写或删除的内容…" maxlength="6000" required></textarea>
+            <footer><button type="button" id="regenerate" class="link" data-icon="wand" hidden>重新生成章节</button><button class="primary" type="submit" data-icon="up" aria-label="发送修改要求"></button></footer>
+          </form>
+        </section>
+      </div>
+    </div>
+  </main>
+</div>
+<input id="file" type="file" accept=".docx" hidden>
+<input id="importStyle" type="file" accept=".docx" hidden>
+<input id="reference" type="file" accept=".doc,.docx,.txt,.md,.pdf,.csv,.xlsx,.json" multiple hidden>
+<dialog id="modal" class="glass" aria-labelledby="dialogTitle">
+  <header><h2 id="dialogTitle"></h2><button class="icon" id="close" title="关闭" aria-label="关闭" data-icon="close"></button></header>
+  <section id="dialogBody"></section>
+</dialog>
+<div id="toast" role="status" hidden></div>
+<template id="glass"><div class="background-tint" aria-hidden="true"><div class="blur"></div><div class="tint"></div></div></template>
+<template id="spinner"><div class="activity-indicator" aria-hidden="true"><div class="n"></div><div class="ne"></div><div class="e"></div><div class="se"></div><div class="s"></div><div class="sw"></div><div class="w"></div><div class="nw"></div></div></template>
+</body>
+</html>

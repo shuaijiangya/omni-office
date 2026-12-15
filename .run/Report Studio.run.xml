@@ -1,0 +1,11 @@
+<component name="ProjectRunConfigurationManager">
+  <configuration default="false" name="Report Studio" type="Application" factoryName="Application">
+    <option name="MAIN_CLASS_NAME" value="cn.bugstack.studio.StudioApplication" />
+    <module name="report-studio" />
+    <option name="VM_PARAMETERS" value="-Djava.awt.headless=true -Djava.net.useSystemProxies=true" />
+    <option name="WORKING_DIRECTORY" value="$PROJECT_DIR$" />
+    <method v="2">
+      <option name="Make" enabled="true" />
+    </method>
+  </configuration>
+</component>

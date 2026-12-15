@@ -231,7 +231,7 @@ public final class WordContentReader {
                     Element properties = first(element, "pPr");
                     if (first(properties, "sectPr") != null) { section++; index = 0; }
                     String text = text(element);
-                    if (inTocField(element)) { tocEntries.add(element); continue; }
+                    if (inTocField(element,fields)) { tocEntries.add(element); continue; }
                     String style = val(first(properties, "pStyle"));
                     String styleName = val(first(styles.get(style), "name"));
                     if (style.matches("(?i)TOC(?:Heading|[1-9])") || styleName.matches("(?i)TOC\\s*(?:Heading|[1-9])")) continue;
@@ -294,8 +294,8 @@ public final class WordContentReader {
     }
 
     // TOC results can span many paragraphs and include nested hyperlink or page-reference fields.
-    private boolean inTocField(Element paragraph) {
-        boolean toc = hasToc();
+    static boolean inTocField(Element paragraph,Deque<StringBuilder> fields) {
+        boolean toc = fields.stream().anyMatch(code -> tocCode(code.toString()));
         var elements = paragraph.getElementsByTagNameNS(paragraph.getNamespaceURI(), "*");
         for (int i = 0; i < elements.getLength(); i++) {
             Element e = (Element) elements.item(i);
@@ -313,7 +313,6 @@ public final class WordContentReader {
         return toc;
     }
 
-    private boolean hasToc() { return fields.stream().anyMatch(code -> tocCode(code.toString())); }
     private static boolean tocCode(String value) { return value.stripLeading().matches("(?is)^TOC(?:\\s.*|$)"); }
 
     private ObjectNode table(Element element, String anchor) throws Exception {
@@ -381,6 +380,7 @@ public final class WordContentReader {
             if (block.getLocalName().equals("tbl")) blocks.add(table(block, anchor + "-b" + i));
             else {
                 String line = text(block);
+                if (!WordSectionEdits.isProse(block)) cell.put("complexContent",true);
                 lines.add(line);
                 nativeText.bind(block, anchor + "-b" + i, bindings, nativeStyles);
                 if(physicalPreview && !nested) recordPages(anchor+"-b"+i,nativeBlocks.get(anchor+"-b"+i));
@@ -400,7 +400,7 @@ public final class WordContentReader {
         return merge != null && (val(merge).isEmpty() || "continue".equals(val(merge)));
     }
 
-    private static String text(Element e) {
+    static String text(Element e) {
         StringBuilder out = new StringBuilder();
         appendText(e, out);
         return out.toString();

@@ -14,6 +14,7 @@ import java.nio.file.Files;
 import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.util.ConcurrentModificationException;
 import java.util.UUID;
 import static cn.bugstack.application.template.WordWorkspaceStore.Kind.STYLE;
 import cn.bugstack.application.template.WordWorkspaceStore.Change;
@@ -41,11 +42,24 @@ public final class FileWordFormatTemplates {
         this.sharedStore=sharedStore==null?store:sharedStore;
     }
 
-    public synchronized ArrayNode list() throws IOException {
+    public ArrayNode list() throws IOException { return list(false); }
+
+    public synchronized ArrayNode list(boolean includeSamples) throws IOException {
         ArrayNode items = JSON.createArrayNode();
-        PRESETS.fieldNames().forEachRemaining(id -> items.add(summary(id, PRESETS.get(id), true)));
-        store.list(STYLE,"").forEach((id,document)->items.add(summary(id,document,false)));
+        PRESETS.fieldNames().forEachRemaining(id -> items.add(listItem(id, PRESETS.get(id), true,includeSamples)));
+        store.list(STYLE,"").forEach((id,document)->items.add(listItem(id,document,false,includeSamples)));
         return items;
+    }
+
+    private static ObjectNode listItem(String id,JsonNode document,boolean builtin,boolean sample){
+        var item=summary(id,document,builtin);
+        if(sample){
+            var fields=FormFormatStandard.activeRules(detail(id,document,builtin).required("rules"));
+            var preview=item.putObject("sample");
+            for(String role:java.util.List.of("heading1","body","tableHeader","tableBody"))
+                if(fields.has(role))preview.set(role,fields.get(role));
+        }
+        return item;
     }
 
     public ObjectNode read(String id) throws IOException {
@@ -53,15 +67,18 @@ public final class FileWordFormatTemplates {
         return detail(id, readFile(id), false);
     }
 
-    public synchronized void delete(String id) throws IOException {
+    public void delete(String id) throws IOException { delete(id,null); }
+
+    public synchronized void delete(String id, Long expectedRevision) throws IOException {
         if (PRESETS.has(id)) throw new IllegalArgumentException("内置模板无法删除");
         // Copies and already-submitted jobs reference the immutable DOCX by its base ID.
         path(id,".docx");
-        store.write(Change.delete(STYLE,"",id));
+        store.write(expectedRevision==null?Change.delete(STYLE,"",id):Change.delete(STYLE,"",id,expectedRevision));
     }
 
     private static ObjectNode summary(String id, JsonNode document, boolean builtin) {
         return JSON.createObjectNode().put("id", id).put("name", document.required("name").textValue())
+                .put("revision",document.path("revision").asLong())
                 .put("builtin", builtin).put("imported", document.has("wordImport"));
     }
 
@@ -110,8 +127,16 @@ public final class FileWordFormatTemplates {
         if (PRESETS.has(id)) throw new IllegalArgumentException("内置模板请另存为新模板");
         ObjectNode document = format.put("name", input.get("name").asText().trim());
         String sourceId = existingId == null ? input.path("sourceTemplateId").textValue() : existingId;
+        long revision=0;
         if (sourceId != null) {
             JsonNode original = read(sourceId);
+            if (existingId != null) {
+                revision=original.path("revision").asLong();
+                JsonNode expected=input.get("expectedRevision");
+                if(expected!=null && (!expected.isIntegralNumber() || !expected.canConvertToLong() || expected.longValue()!=revision))
+                    throw new ConcurrentModificationException("样式模板已更新，请另存副本或重新打开");
+                document.put("revision",Math.incrementExact(revision));
+            }
             if (original.has("wordImport")) {
                 ObjectNode metadata = original.required("wordImport").deepCopy();
                 metadata.put("regionsImported", true);
@@ -119,7 +144,7 @@ public final class FileWordFormatTemplates {
             }
         }
         path(id,".docx");
-        store.write(existingId==null?Change.insert(STYLE,"",id,document):Change.update(STYLE,"",id,document));
+        store.write(existingId==null?Change.insert(STYLE,"",id,document):Change.compare(STYLE,"",id,revision,document));
         return detail(id, document, false);
     }
 

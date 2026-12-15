@@ -1418,6 +1418,10 @@ public final class McpHttpServer implements AutoCloseable {
             boolean workbook=path.endsWith(".xlsx");
             exchange.getResponseHeaders().set("Content-Type",pdf?"application/pdf":workbook?"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet":ExternalDocumentToolApplication.DOCX_MEDIA_TYPE);
             String filename=path.contains("/artifacts/")?path.substring(path.lastIndexOf('/')+1):pdf?"report.pdf":"report.docx";
+            if(path.startsWith("/authoring/") && path.contains("/versions/"))
+                filename="SRS-"+path.split("/")[4]+(pdf?".pdf":".docx");
+            if(path.startsWith("/authoring/") && path.contains("/working/"))
+                filename="SRS-draft-"+path.split("/")[4]+(pdf?".pdf":".docx");
             String disposition=(pdf?"inline":"attachment")+"; filename=\""+filename+"\"";
             String artifactName=cn.bugstack.application.reportagent.AgentRoutes.artifactFilename(path);
             if(artifactName!=null)disposition+="; filename*=UTF-8''"+java.net.URLEncoder.encode(artifactName,java.nio.charset.StandardCharsets.UTF_8);
@@ -1444,7 +1448,7 @@ public final class McpHttpServer implements AutoCloseable {
         boolean content = path.startsWith("/word-content-templates");
         String page = content ? "/word-content-templates" : "/word-style-templates";
         boolean stylesheet = content && (page + "/workspace.css").equals(path);
-        boolean viewer=content && java.util.Set.of(page+"/pages.js",page+"/reports.js",page+"/recognized.html",page+"/agent-links.js",
+        boolean viewer=content && java.util.Set.of(page+"/pages.js",page+"/reports.js",page+"/edit-plans.js",page+"/recognized.html",page+"/agent-links.js",
                 page+"/recognized.js",page+"/pdf/pdf.min.mjs",page+"/pdf/pdf.worker.min.mjs").contains(path);
         if (!page.equals(path) && !(page + "/editor.js").equals(path) && !stylesheet && !viewer) {
             sendText(exchange, 404, "not found"); return;
@@ -1453,7 +1457,8 @@ public final class McpHttpServer implements AutoCloseable {
         boolean script = path.endsWith(".js") || path.endsWith(".mjs");
         String filename = page.equals(path) ? "index.html" : path.substring(page.length()+1);
         String mime = stylesheet ? "text/css" : script ? "text/javascript" : "text/html";
-        String resource = (content ? "/word-content/" : "/word-styles/editor/") + filename;
+        String resource = filename.startsWith("pdf/") ? "/vendor/pdfjs/" + filename.substring(4)
+                : (content ? "/word-content/" : "/word-styles/editor/") + filename;
         try (InputStream in = McpHttpServer.class.getResourceAsStream(resource)) {
             byte[] bytes = java.util.Objects.requireNonNull(in).readAllBytes();
             exchange.getResponseHeaders().set("Content-Type", mime + "; charset=utf-8");
@@ -1474,14 +1479,19 @@ public final class McpHttpServer implements AutoCloseable {
         requestsTotal.incrementAndGet();
         String path=exchange.getRequestURI().getPath(), base="/v1/word-reports";
         String suffix=path.substring(base.length());
-        if (!suffix.matches("(?:/[a-f0-9-]{36}(?:/(?:generate|material-review|versions(?:/[1-9][0-9]{0,8}/(?:preview\\.pdf|document\\.docx))?))?)?")) {
+        if (!suffix.matches("(?:/[a-f0-9-]{36}(?:/(?:generate|material-review|edit-scope|edit-plans(?:/[a-f0-9-]{36}(?:/(?:apply|preview\\.pdf|document\\.docx))?)?|versions(?:/[1-9][0-9]{0,8}/(?:preview\\.pdf|document\\.docx))?))?)?")) {
             sendProblem(exchange,404,"REPORT_ENDPOINT_NOT_FOUND","报告地址不存在"); return;
         }
         String method=exchange.getRequestMethod();
         String[] parts=suffix.split("/");
-        boolean collection=suffix.isEmpty(), detail=parts.length==2, artifact=parts.length==5;
+        boolean collection=suffix.isEmpty(), detail=parts.length==2;
+        boolean plans=parts.length>=3 && "edit-plans".equals(parts[2]);
+        boolean editScope=parts.length==3 && "edit-scope".equals(parts[2]);
+        boolean applyPlan=plans && parts.length==5 && "apply".equals(parts[4]);
+        boolean artifact=parts.length==5 && !applyPlan;
         boolean materialReview=parts.length==3 && "material-review".equals(parts[2]);
-        String allowed=collection || materialReview?"GET, POST":detail?"GET, PUT":artifact?"GET":"POST";
+        String allowed=plans?(parts.length==3?"GET, POST":applyPlan?"POST":"GET")
+                :collection || materialReview?"GET, POST":detail?"GET, PUT":(artifact||editScope)?"GET":"POST";
         if (!java.util.Arrays.asList(allowed.split(", ")).contains(method)) {
             exchange.getResponseHeaders().set("Allow",allowed);
             sendProblem(exchange,405,"METHOD_NOT_ALLOWED","此地址不支持当前操作"); return;
@@ -1496,14 +1506,19 @@ public final class McpHttpServer implements AutoCloseable {
             exchange.getResponseHeaders().set("Cache-Control","no-store");
             if (artifact) {
                 boolean pdf="preview.pdf".equals(parts[4]);
-                var file=reports.artifact(parts[1],Integer.parseInt(parts[3]),pdf);
+                var file=plans?reports.editPlans().artifact(parts[1],parts[3],pdf):reports.artifact(parts[1],Integer.parseInt(parts[3]),pdf);
                 exchange.getResponseHeaders().set("Content-Type",pdf?"application/pdf":ExternalDocumentToolApplication.DOCX_MEDIA_TYPE);
-                if (!pdf) exchange.getResponseHeaders().set("Content-Disposition","attachment; filename=\"report-v"+parts[3]+".docx\"");
+                if (!pdf) exchange.getResponseHeaders().set("Content-Disposition",plans?"attachment; filename=\"candidate.docx\"":"attachment; filename=\"report-v"+parts[3]+".docx\"");
                 try (var channel=java.nio.channels.FileChannel.open(file)) {
                     responseStatus.set(200);
                     exchange.sendResponseHeaders(200,channel.size());
                     try (var out=exchange.getResponseBody()) { java.nio.channels.Channels.newInputStream(channel).transferTo(out); }
                 }
+            } else if (get && editScope) {
+                sendJson(exchange,200,reports.editPlans().scope(parts[1]));
+            } else if (get && plans) {
+                sendJson(exchange,200,parts.length==3?mapper.createObjectNode().set("plans",reports.editPlans().list(parts[1]))
+                        :reports.editPlans().get(parts[1],parts[3]));
             } else if (get && materialReview) {
                 sendJson(exchange,200,reports.materialReview(parts[1]));
             } else if (get) {
@@ -1512,7 +1527,9 @@ public final class McpHttpServer implements AutoCloseable {
                 JsonNode body=readJsonBody(exchange);
                 if(body==null) return;
                 if(!body.isObject()) throw new IllegalArgumentException("请求应为 JSON 对象");
-                if(collection) sendJson(exchange,201,reports.create(body.path("sourceId").asText(),body.path("name").asText()));
+                if(plans) sendJson(exchange,applyPlan?200:202,applyPlan?reports.editPlans().apply(parts[1],parts[3],body)
+                        :reports.editPlans().create(parts[1],body));
+                else if(collection) sendJson(exchange,201,reports.create(body.path("sourceId").asText(),body.path("name").asText()));
                 else if(detail) sendJson(exchange,200,reports.save(parts[1],body));
                 else if(materialReview) sendJson(exchange,200,reports.supplementMaterial(parts[1],body));
                 else if("generate".equals(parts[2])) sendJson(exchange,200,reports.generate(parts[1],body));

@@ -44,6 +44,7 @@
         <button type="button" id="open-style" aria-controls="style-panel" aria-expanded="false" disabled>编辑样式</button>
         <button type="button" id="open-format" aria-haspopup="dialog" disabled>原文样式</button>
         <button type="button" id="open-report" aria-haspopup="dialog" disabled>新建报告实例</button>
+        <button type="button" id="open-word-agent" class="primary" aria-haspopup="dialog" disabled>用提示词编辑 Word</button>
         <a id="apply-template" class="apply-template" hidden>将模板用于报告方案</a>
       </div>
     </div>
@@ -146,9 +147,33 @@
     </div>
     <div id="report-body" hidden>
       <nav class="report-tabs" aria-label="报告工作区">
-        <button id="edit-report" type="button">撰写与材料</button><button id="edit-tables" type="button">动态表格</button>
+        <button id="edit-plans-tab" type="button">提示词编辑</button><button id="edit-report" type="button">撰写与材料</button><button id="edit-tables" type="button">动态表格</button>
         <button id="check-materials" type="button">资料核对</button><button id="review-report" type="button">审阅方案</button><button id="view-versions" type="button">定版记录</button>
       </nav>
+      <section class="report-page" id="report-edit-plans" hidden>
+        <label>编辑要求<textarea id="plan-prompt" maxlength="12000" rows="3" placeholder="例如：按登录需求补齐登录设计下的接口表，新增行沿用这张表的样式。"></textarea></label>
+        <div class="report-fields">
+          <label>需求来源<select id="plan-source"></select></label>
+          <label>来源章节<select id="plan-source-section"></select></label>
+          <label>目标章节<select id="plan-target-section"></select></label>
+          <label>目标样表<select id="plan-target-table"></select></label>
+        </div>
+        <label class="plan-check"><input id="plan-descendants" type="checkbox" checked>包含所选章节的子章节</label>
+        <div class="actions"><button type="button" class="primary" id="plan-create">生成编辑提案</button></div>
+        <div class="plan-history-bar"><label>编辑记录<select id="plan-history"><option value="">暂无提案</option></select></label>
+          <button type="button" id="plan-refresh">刷新记录</button></div>
+        <p id="plan-status" role="status" aria-live="polite"></p>
+        <div id="plan-results" hidden>
+          <p id="plan-scope"></p>
+          <div id="plan-choices"></div>
+          <details id="plan-coverage-details"><summary id="plan-coverage-title">需求核对</summary><div id="plan-coverage"></div></details>
+          <div class="plan-action-bar"><h3>建议修改</h3><label class="plan-check" id="plan-select-label"><input id="plan-select-all" type="checkbox">全选</label></div>
+          <div id="plan-operations"></div>
+          <div class="actions"><a id="plan-preview" hidden target="_blank" rel="noopener">分页预览候选稿</a>
+            <a id="plan-download" hidden download>下载完整候选 Word</a>
+            <button type="button" class="primary" id="plan-apply" disabled>采纳所选修改</button></div>
+        </div>
+      </section>
       <div class="report-page" id="report-writing">
         <div class="report-fields">
           <label>报告提示词<textarea id="report-prompt" rows="3" placeholder="写下报告用途、改写要求或需要保留的内容"></textarea></label>
@@ -234,6 +259,7 @@
   </div>
 </dialog>
 <script src="/word-content-templates/pages.js" defer></script>
+<script src="/word-content-templates/edit-plans.js" defer></script>
 <script src="/word-content-templates/reports.js" defer></script>
 <script src="/word-content-templates/editor.js" defer></script>
 </body></html>

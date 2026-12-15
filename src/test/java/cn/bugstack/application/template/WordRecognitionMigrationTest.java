@@ -11,6 +11,24 @@ import static org.junit.jupiter.api.Assertions.*;
 class WordRecognitionMigrationTest {
     @TempDir Path tenant;
 
+    @Test void uncertainOriginalPageRangeRemainsQueryableWithoutInventingAnExactPage() throws Exception {
+        var docs=new FileWordContentTemplates(tenant.resolve("word-content-templates"));
+        var record=importTwoCellDocument(docs);
+        String id=record.required("templateId").asText();
+        var range=record.with("source").with("pagination").with("byAnchor").putObject("s0-b0")
+                .put("earliestStartPage",1).put("latestStartPage",2)
+                .put("earliestEndPage",1).put("latestEndPage",2);
+        var store=WordWorkspaceStores.open(tenant,Map.of());
+        record.with("source").put("sha256","a".repeat(64));
+        store.write(WordWorkspaceStore.Change.update(WordWorkspaceStore.Kind.DOCUMENT,"",id,record));
+        assertEquals(range,store.get(WordWorkspaceStore.Kind.DOCUMENT,"",id).at("/source/pagination/byAnchor/s0-b0"));
+        try(var db=DriverManager.getConnection("jdbc:sqlite:"+tenant.resolve("word-workspace.sqlite"));
+            var st=db.createStatement();
+            var r=st.executeQuery("SELECT start_page,end_page FROM wc_v_paragraph_style WHERE plain_text='开头' ORDER BY revision_id DESC LIMIT 1")) {
+            assertTrue(r.next());assertNull(r.getObject(1));assertNull(r.getObject(2));
+        }
+    }
+
     @Test void upgradesAnExistingVersionOneDatabaseWithoutReadingHistoricalJsonFiles() throws Exception {
         Path sourceRoot=tenant.resolve("source"), target=Files.createDirectories(tenant.resolve("old"));
         var files=new FileWordContentTemplates(sourceRoot.resolve("word-content-templates"));

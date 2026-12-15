@@ -235,11 +235,13 @@ public final class AgentWord {
         return block;
     }
 
-    static byte[] pdf(byte[] word)throws IOException {
+    public static byte[] pdf(byte[] word)throws IOException {
         try {
             AsposeWordsLicenseLoader.applyConfiguredLicense();
             var out=new ByteArrayOutputStream();
-            new Document(new ByteArrayInputStream(word)).save(out,SaveFormat.PDF);return out.toByteArray();
+            var options=new LoadOptions();
+            options.setResourceLoadingCallback(args->ResourceLoadingAction.SKIP);
+            new Document(new ByteArrayInputStream(word),options).save(out,SaveFormat.PDF);return out.toByteArray();
         }catch(Exception failure){throw new IOException("无法生成报告分页预览",failure);}
     }
 
@@ -321,8 +323,11 @@ public final class AgentWord {
         byte[] write() throws Exception {
             String title=draft.required("title").asText();doc.getBuiltInDocumentProperties().setTitle(title);
             b.moveToHeaderFooter(HeaderFooterType.HEADER_PRIMARY);style("header","Header");b.write(title);
-            b.moveToDocumentEnd();b.moveToHeaderFooter(HeaderFooterType.FOOTER_PRIMARY);style("footer","Footer");
-            b.insertField("PAGE","");b.moveToDocumentEnd();
+            b.moveToDocumentEnd();
+            if(!draft.path("srsAuthoring").asBoolean()){
+                b.moveToHeaderFooter(HeaderFooterType.FOOTER_PRIMARY);style("footer","Footer");
+                b.insertField("PAGE","");b.moveToDocumentEnd();
+            }
             if(sourceTitleCount!=1 && !sourceHasReportTitle)writeTitle(title);
             boolean afterContents=false;
             JsonNode blocks = draft.required("blocks");
@@ -346,6 +351,13 @@ public final class AgentWord {
                 render(block);
             }
             if(!emittedContents)contents("目录",false);
+            if (draft.path("srsAuthoring").asBoolean()) {
+                // writeln leaves a new cursor paragraph. It can occupy a page by itself.
+                // Keep the mandatory final paragraph after a table.
+                Paragraph tail=doc.getLastSection().getBody().getLastParagraph();
+                if(tail!=null && tail==b.getCurrentParagraph() && !tail.hasChildNodes()
+                        && tail.getPreviousSibling() instanceof Paragraph)tail.remove();
+            }
             if (!numberedHeadings.isEmpty()) {
                 doc.updateListLabels();
                 for (var entry : numberedHeadings.entrySet()) {
@@ -366,7 +378,10 @@ public final class AgentWord {
                 paragraph.getParagraphBreakFont().clearFormatting();
             }
             registry.applyConfiguredRegions(doc);
-            if (tocRules.has("pageNumberAlignment")) {
+            if (draft.path("srsAuthoring").asBoolean()) {
+                applySrsHeadersAndFooters();
+                SrsTableFormatting.apply(doc);
+            } else if (tocRules.has("pageNumberAlignment")) {
                 int alignment = FormFormatStandard.alignment(tocRules.get("pageNumberAlignment").asText());
                 for (Paragraph footer : directoryFooters) footer.getParagraphFormat().setAlignment(alignment);
             }
@@ -374,6 +389,27 @@ public final class AgentWord {
             for(Field f:doc.getRange().getFields())if(f instanceof FieldToc)((FieldToc)f).updatePageNumbers();
             doc.updatePageLayout();
             var out=new ByteArrayOutputStream();doc.save(out,SaveFormat.DOCX);return out.toByteArray();
+        }
+
+        /** The SRS cover has its own section. The TOC and body keep their independent PAGE fields. */
+        private void applySrsHeadersAndFooters() throws Exception {
+            Section cover = doc.getFirstSection();
+            for (int type : List.of(HeaderFooterType.FOOTER_PRIMARY, HeaderFooterType.FOOTER_FIRST,
+                    HeaderFooterType.FOOTER_EVEN)) {
+                HeaderFooter footer = cover.getHeadersFooters().getByHeaderFooterType(type);
+                if (footer != null) footer.remove();
+            }
+            // Linked headers inherit the preceding section. Set direct formatting after region overrides.
+            for (Object node : doc.getChildNodes(NodeType.HEADER_FOOTER, true)) {
+                HeaderFooter story = (HeaderFooter) node;
+                for (Object child : story.getChildNodes(NodeType.PARAGRAPH, true)) {
+                    ParagraphFormat format = ((Paragraph) child).getParagraphFormat();
+                    format.setAlignment(ParagraphAlignment.CENTER);
+                    format.setLeftIndent(0);
+                    format.setRightIndent(0);
+                    format.setFirstLineIndent(0);
+                }
+            }
         }
 
         private Set<Integer> captionSwaps(JsonNode blocks) {
@@ -406,6 +442,7 @@ public final class AgentWord {
                 b.insertBreak(BreakType.SECTION_BREAK_NEW_PAGE);
             int numberStyle = FormFormatStandard.PAGE_NUMBER_STYLES.getOrDefault(
                     tocRules.path("pageNumberFormat").asText(), NumberStyle.UPPERCASE_ROMAN);
+            if (draft.path("srsAuthoring").asBoolean()) numberStyle = NumberStyle.UPPERCASE_ROMAN;
             configureNumbering(numberStyle, true);
             style("tocTitle","TOC Heading");
             b.getParagraphFormat().setOutlineLevel(OutlineLevel.BODY_TEXT);
@@ -464,6 +501,12 @@ public final class AgentWord {
             String name=registry.selectedStyle(role,fallback);
             if(doc.getStyles().get(name)==null)name=fallback;
             b.getParagraphFormat().setStyleName(name);
+            if(draft.path("srsAuthoring").asBoolean()){
+                // Native blank documents otherwise inherit en-US even for the East Asian run.
+                b.getFont().setLocaleIdFarEast(2052);
+                b.getParagraphFormat().setFarEastLineBreakControl(true);
+                b.getParagraphFormat().setHangingPunctuation(true);
+            }
         }
 
         private void render(JsonNode block) throws Exception {
@@ -509,13 +552,12 @@ public final class AgentWord {
                 }
             } else if(type.equals("table")) {
                 Table table=b.startTable();JsonNode rows=block.required("rows");
+                int[] widths=columnWidths(rows.get(0));
                 for(int i=0;i<rows.size();i++) {
                     JsonNode row=rows.path(i);
                     for(int j=0;j<row.size();j++) {
                         Cell cell=b.insertCell();b.getRowFormat().setHeadingFormat(i==0);
-                        // Word represents percent widths in fiftieths of a percent. Distribute rounding across the row.
-                        int units=(j+1)*5000/row.size()-j*5000/row.size();
-                        cell.getCellFormat().setPreferredWidth(PreferredWidth.fromPercent(units/50.0));
+                        cell.getCellFormat().setPreferredWidth(PreferredWidth.fromPercent(widths[j]/50.0));
                         cellTextStyle(i == 0);
                         String key = i+","+j;
                         JsonNode nested = block.path("cellBlocks").path(key);
@@ -531,7 +573,29 @@ public final class AgentWord {
                 if(doc.getStyles().get(tableStyle)!=null)table.setStyleName(tableStyle);
                 table.setAllowAutoFit(true);
                 table.setPreferredWidth(PreferredWidth.fromPercent(100));
+                if (draft.path("srsAuthoring").asBoolean()) {
+                    // Applying the table style can clear the builder's row settings.
+                    for (int row = 0; row < table.getRows().getCount(); row++) {
+                        Row current = table.getRows().get(row);
+                        current.getRowFormat().setHeadingFormat(row == 0);
+                        current.getRowFormat().setAllowBreakAcrossPages(current.getText().length() > 350);
+                    }
+                }
             }
+        }
+
+        // Word measures percentages in fiftieths. Keep the total at 5000 even for uneven divisions.
+        private int[] columnWidths(JsonNode header){
+            int count=header.size();
+            int[] widths=new int[count];
+            for(int j=0;j<count;j++)widths[j]=(j+1)*5000/count-j*5000/count;
+            if(draft.path("srsAuthoring").asBoolean() && count==4){
+                int ids=0;
+                for(JsonNode cell:header)if(SrsReview.identifierColumn(cell.asText()))ids++;
+                if(ids==2)for(int j=0;j<count;j++)
+                    widths[j]=SrsReview.identifierColumn(header.get(j).asText())?800:1700;
+            }
+            return widths;
         }
 
         private void cellTextStyle(boolean header) throws Exception {

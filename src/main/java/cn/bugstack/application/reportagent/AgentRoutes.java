@@ -23,6 +23,8 @@ public final class AgentRoutes {
         Result(int status,JsonNode json,byte[] file){this.status=status;this.json=json;this.file=file;}
     }
     public static Result dispatch(AgentReports service,String path,String method,JsonNode request) throws IOException {
+        if(path.equals("/authoring") || path.startsWith("/authoring/"))
+            return service.authoring.dispatch(path,method,request);
         if(path.equals("/exercise/materials"))return method.equals("POST")?json(service.exerciseMaterials()):unsupported();
         Matcher exercise=EXERCISE.matcher(path);
         if(exercise.matches()){

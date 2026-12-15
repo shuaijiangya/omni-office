@@ -119,7 +119,8 @@ final class ReportTableExpansion {
 
         Node previous = table.getPreviousSibling();
         while (previous != null && !(previous instanceof Element)) previous = previous.getPreviousSibling();
-        Element sourceCaption = previous instanceof Element && isCaption((Element)previous) ? (Element)previous : null;
+        Element sourceCaption = !plan.path("preserveOriginalCaption").asBoolean() && previous instanceof Element
+                && isCaption((Element)previous) ? (Element)previous : null;
         Node parent = table.getParentNode();
         int copyIndex = 0;
         for (JsonNode instance : instances) {
@@ -185,7 +186,20 @@ final class ReportTableExpansion {
         Map<Integer,String> previousGroups = new HashMap<>();
         int ordinal = 0;
         for (JsonNode valuesRow : data) {
-            Element copy = (Element)donor.cloneNode(true);
+            JsonNode origin=instance.path("rowOrigins").path(Integer.toString(ordinal));
+            Element prototype=origin.has("row") ? rows.get(index(origin.get("row"),rows.size(),"样行")) : donor;
+            boolean original=origin.path("retainOriginal").asBoolean();
+            if (original && (ordinal!=0 || start!=end || prototype!=donor))
+                throw new IllegalArgumentException("原样保留的行必须是单行重复区中的第一行");
+            Element copy = (Element)prototype.cloneNode(true);
+            if (!origin.isMissingNode() && !original)
+                for (Element cell:children(copy,"tc")) {
+                    // A partial vertical group is not a reusable row. Leave ambiguous layouts for review.
+                    if (first(first(cell,"tcPr"),"vMerge")!=null || !children(cell,"tbl").isEmpty())
+                        throw new IllegalArgumentException("样行包含跨行合并或嵌套表，请选择普通数据行");
+                    for (Element p:children(cell,"p")) if (!WordSectionEdits.isProse(p))
+                        throw new IllegalArgumentException("样行包含域、书签或图形，请选择普通数据行");
+                }
             var cells = visibleCells(copy);
             if (!valuesRow.isArray() || valuesRow.size() > cells.size()
                     || (!allowOmittedTail && valuesRow.size() != cells.size()))
@@ -199,12 +213,45 @@ final class ReportTableExpansion {
                     set(first(first(cell, "tcPr"), "vMerge"), "val", "continue");
                     value = "";
                 }
-                writeCell(cell, value);
+                if (!original || !cellText(cell).equals(value)) writeCell(cell, value);
+                JsonNode style=instance.path("cellStyles").path("r"+(start+ordinal)+"c"+entry.getKey());
+                if(!style.isMissingNode()) for(Element p:children(cell,"p")) {
+                    WordParagraphStyle.validate(style);
+                    WordParagraphStyle.apply(p,style);
+                }
             }
-            if (ordinal++ > 0) renew(List.of(copy));
+            if (ordinal++ > 0 || prototype!=donor) renew(List.of(copy));
             donor.getParentNode().insertBefore(copy, donor);
         }
         for (Element row : rows.subList(start, end + 1)) row.getParentNode().removeChild(row);
+        instance.path("fixedCellStyles").fields().forEachRemaining(entry -> {
+            Matcher key=CELL.matcher(entry.getKey());
+            if (!key.matches()) throw new IllegalArgumentException("固定单元格样式地址无效");
+            int row=Integer.parseInt(key.group(1)), column=Integer.parseInt(key.group(2));
+            if(row>=rows.size() || (row>=start && row<=end)) throw new IllegalArgumentException("固定样式单元格行无效");
+            Element cell=visibleCells(rows.get(row)).get(column);
+            if(cell==null)throw new IllegalArgumentException("固定样式单元格不存在");
+            WordParagraphStyle.validate(entry.getValue());
+            for(Element p:children(cell,"p")) WordParagraphStyle.apply(p,entry.getValue());
+        });
+    }
+
+    private static String cellText(Element cell) {
+        java.util.StringJoiner lines=new java.util.StringJoiner("\n");
+        for(Element p:children(cell,"p")) {
+            StringBuilder line=new StringBuilder();
+            for(Element element:descendants(p,"*")) {
+                if(!W.equals(element.getNamespaceURI())) continue;
+                switch(element.getLocalName()) {
+                    case "t": line.append(element.getTextContent()); break;
+                    case "tab": line.append('\t'); break;
+                    case "br": case "cr": line.append('\n'); break;
+                    default: break;
+                }
+            }
+            lines.add(line);
+        }
+        return lines.toString();
     }
 
     private static Map<Integer,Element> visibleCells(Element row) {
@@ -241,7 +288,7 @@ final class ReportTableExpansion {
         return value.textValue();
     }
 
-    private static void writeCell(Element cell, String value) {
+    static void writeCell(Element cell, String value) {
         List<Element> paragraphs = children(cell, "p");
         if (paragraphs.isEmpty() || !children(cell, "tbl").isEmpty())
             throw new IllegalArgumentException("不能用文字覆盖嵌套表或没有段落的单元格");

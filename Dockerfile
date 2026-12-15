@@ -1,9 +1,13 @@
 FROM maven:3.9.11-eclipse-temurin-17 AS build
 WORKDIR /workspace
 COPY pom.xml ./
+COPY agent-framework ./agent-framework
+COPY office-app ./office-app
+COPY agentscope-report/pom.xml ./agentscope-report/
+COPY report-studio/pom.xml ./report-studio/
 COPY lib ./lib
 COPY src ./src
-RUN mvn -q -DskipTests package dependency:copy-dependencies -DoutputDirectory=target/dependency
+RUN mvn -q -pl office-app -am -DskipTests package dependency:copy-dependencies -DoutputDirectory=/workspace/target/dependency
 
 FROM eclipse-temurin:17-jre
 RUN apt-get update && apt-get install -y --no-install-recommends curl fonts-noto-cjk \

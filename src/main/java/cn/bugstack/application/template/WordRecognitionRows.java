@@ -189,11 +189,20 @@ final class WordRecognitionRows implements AutoCloseable {
             if(fields.has("text") && (type.equals("paragraph")||type.equals("cell")))fields.putNull("text");
             sourcePaths.add(path);
         }
+        boolean exact=hasExactPages(pages);
         int id=++nextNode;
         add("wc_node","node_id,node_kind,parent_id,parent_kind,story,position,source_anchor,native_ref,start_page,end_page,named_style_id,style_origin,direct_format_id,effective_format_id,recognition_path,source_fields",
             id,type,parent==0?null:parent,parentKind,story,positions.merge(parent,1,Integer::sum)-1,anchor,ref,
-            pages==null?null:pages.path("startPage").intValue(),pages==null?null:pages.path("endPage").intValue(),style,origin,direct,effective,path,fields==null?null:fields.toString());
+            exact?pages.get("startPage").intValue():null,exact?pages.get("endPage").intValue():null,style,origin,direct,effective,path,fields==null?null:fields.toString());
         return id;
+    }
+
+    static boolean hasExactPages(JsonNode range) {
+        if (range==null) return false;
+        var start=range.path("startPage");
+        var end=range.path("endPage");
+        return start.isIntegralNumber() && start.canConvertToInt() && end.isIntegralNumber()
+                && end.canConvertToInt() && start.intValue()>=1 && end.intValue()>=start.intValue();
     }
     private Integer format(ObjectNode value,boolean direct) throws SQLException {
         if(value==null || (direct && value.isEmpty())) return null;

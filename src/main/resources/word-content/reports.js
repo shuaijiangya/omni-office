@@ -5,6 +5,7 @@ const reportWorkspace = (() => {
   const api = '/v1/word-reports', $ = id => document.getElementById(id);
   const dialog = $('report-workspace'), controls = $('report-controls');
   const tabs = {
+    agent: ['edit-plans-tab','report-edit-plans'],
     writing: ['edit-report', 'report-writing'], tables: ['edit-tables', 'report-tables'],
     materials: ['check-materials', 'report-material-review'], review: ['review-report', 'report-review'], versions: ['view-versions', 'report-versions']
   };
@@ -13,6 +14,8 @@ const reportWorkspace = (() => {
   let materialReview, materialTarget, contextMarker, highlighted, sourceCellText, visibleItems = 60;
   const materialStatuses = {missing:'缺项',matched:'已匹配材料',manual:'手工补录',unverified:'待核实'};
   let selectedTab = 'writing', savedGenerationInput = '', savedPending = false;
+  let entryTab = 'writing';
+  const editPanel = createWordEditPanel({ getReport: () => report, save, run, accept, locate:locateEdit, feedback, request });
   const draft = () => report.draft;
   const path = () => api+'/'+encodeURIComponent(report.id);
   const groups = () => report.sourceRecord.format?.sectionTextGroups || {};
@@ -30,6 +33,7 @@ const reportWorkspace = (() => {
   }
   function updateAddress(id) {
     const url = new URL(location.href);
+    if (id!==url.searchParams.get('report')) url.searchParams.delete('editPlan');
     if (id) { url.searchParams.set('report', id); url.hash = 'report'; }
     else { url.searchParams.delete('report'); url.searchParams.delete('tab'); url.searchParams.delete('table'); if (['#report','#manual-edit'].includes(url.hash)) url.hash = ''; }
     history.replaceState(null, '', url);
@@ -198,11 +202,13 @@ const reportWorkspace = (() => {
    * @param {boolean} create 是否直接展示创建表单。
    * @returns {Promise<void>} 已显示报告列表、指定的已有报告或服务端错误。
    */
-  async function open(record, create = false) {
+  async function open(record, create = false, initialTab = 'writing') {
     if (dialog.open) return;
-    source = record; report = null; dirty = false;
+    editPanel.reset();
+    entryTab = initialTab; source = record; report = null; dirty = false;
     $('report-library').replaceChildren(); $('report-body').hidden = true; $('save-report').hidden = true;
-    $('report-title').textContent = '报告实例'; $('report-meta').textContent = '';
+    $('report-title').textContent = initialTab === 'agent' ? '用提示词编辑 Word' : '报告实例';
+    $('report-meta').textContent = initialTab === 'agent' ? '选择已有报告，或从当前文档创建一份可编辑的报告。' : '';
     $('report-create-box').hidden = !source; $('report-create-box').open = !!source && create;
     $('report-source').textContent = source ? '来源文档　'+source.name : '';
     $('report-name').value = source ? (source.name+'报告').slice(0,120) : ''; $('reload-report').hidden = true;
@@ -212,7 +218,7 @@ const reportWorkspace = (() => {
       await list(id);
       if (id) {
         const params = new URL(location.href).searchParams, tab=params.get('tab');
-        accept(await json(api+'/'+encodeURIComponent(id)),['materials','tables'].includes(tab)?tab:'writing');
+        accept(await json(api+'/'+encodeURIComponent(id)),['materials','tables','agent'].includes(tab)?tab:entryTab);
         if (tab==='materials') await loadMaterials();
         if (tab==='tables' && params.get('table') && !currentTable()) {
           feedback('链接中的样表不存在，请重新选择原文样表。',true); return;
@@ -224,7 +230,7 @@ const reportWorkspace = (() => {
   function close() {
     if (busy || !leaveMaterial()) return;
     return run('正在保存并关闭…',async () => {
-      await save(); updateAddress(null); dialog.close();
+      await save(); editPanel.reset(); updateAddress(null); dialog.close();
     });
   }
   $('close-reports').onclick = close;
@@ -235,14 +241,14 @@ const reportWorkspace = (() => {
     if (!name || !source) throw new Error('请填写报告名称并选择来源文档。');
     await save();
     const data = await json(api,request('POST',{sourceId:source.templateId,name}));
-    accept(data); $('report-library').add(new Option(data.name+' · 0 个版本',data.id));
+    accept(data,entryTab); $('report-library').add(new Option(data.name+' · 0 个版本',data.id));
     $('report-library').value = data.id; feedback('已创建独立报告。');
   });
   $('report-library').onchange = () => {
     const id = $('report-library').value;
     if (!id || !leaveMaterial()) { $('report-library').value = report?.id || ''; return; }
     run('正在载入报告…',async () => {
-      await save(); accept(await json(api+'/'+encodeURIComponent(id))); feedback('');
+      await save(); accept(await json(api+'/'+encodeURIComponent(id)),entryTab); feedback('');
     });
   };
   $('reload-report').onclick = () => {
@@ -268,10 +274,11 @@ const reportWorkspace = (() => {
 
   function updateTabAddress(name) {
     const address = new URL(location.href);
-    if (['materials','tables'].includes(name)) address.searchParams.set('tab',name);
+    if (['materials','tables','agent'].includes(name)) address.searchParams.set('tab',name);
     else address.searchParams.delete('tab');
     if (name==='tables' && currentTable()) address.searchParams.set('table',currentTable().anchor);
     else address.searchParams.delete('table');
+    if (name!=='agent') address.searchParams.delete('editPlan');
     history.replaceState(null,'',address);
   }
   function showTab(name) {
@@ -281,6 +288,7 @@ const reportWorkspace = (() => {
     for (const [key,[trigger,panel]] of Object.entries(tabs)) {
       $(panel).hidden = key !== name; $(trigger).setAttribute('aria-pressed',String(key===name));
     }
+    if (name==='agent') editPanel.open(); else editPanel.leave();
     if (name==='writing') renderSection();
     if (name==='tables') renderTable();
     if (name==='review') renderReview();
@@ -289,7 +297,9 @@ const reportWorkspace = (() => {
   }
   for (const [key,[trigger]] of Object.entries(tabs)) $(trigger).onclick = () => {
     if (!leaveMaterial()) return;
-    if (key==='materials') openMaterials(); else showTab(key);
+    if (key==='agent' && dirty) {
+      run('正在保存编辑范围…',async ()=>{ await save(); showTab(key); feedback(''); });
+    } else if (key==='materials') openMaterials(); else showTab(key);
   };
   for (const [id,key] of [['report-prompt','prompt'],['report-materials','materials']]) {
     $(id).oninput = () => { draft()[key] = $(id).value; updateStrategyHelp(); changed(); };
@@ -351,11 +361,12 @@ const reportWorkspace = (() => {
       const box = element('textarea'); box.rows = Math.min(12,Math.max(3,lines.length+1));
       box.dataset.group = key; box.value = lines.map(l=>l.text).join('\n'); label.append(box);
       box.oninput = () => {
-        if (box.value === original) {
+        lines = alignParagraphs(lines.length ? lines : baseline,box.value ? box.value.split('\n') : []);
+        if (box.value === original && lines.length===baseline.length &&
+            lines.every((line,i)=>line.anchor===baseline[i].anchor && !line.style)) {
           delete draft().sectionEdits[key]; lines = baseline;
           Object.assign(draft().paragraphEdits,priorParagraphEdits);
         } else {
-          lines = alignParagraphs(lines.length ? lines : baseline,box.value ? box.value.split('\n') : []);
           draft().sectionEdits[key] = lines;
           // 整组修改已包含这些段落的实际文字，避免向后端提交重叠的编辑。
           for (const anchor of g.anchors) delete draft().paragraphEdits[anchor];
@@ -407,7 +418,19 @@ const reportWorkspace = (() => {
       title.append(input(chapter.title,'新增章节标题',value=>chapter.title=value));
       const body = element('label','新增章节正文（每行一段）'), box = element('textarea');
       box.rows = 3; box.value = chapter.paragraphs.join('\n');
-      box.oninput = () => { chapter.paragraphs = box.value.split('\n'); changed(); };
+      box.oninput = () => {
+        const texts=box.value.split('\n');
+        if (chapter.paragraphIds) {
+          const old=chapter.paragraphs.map((text,i)=>({text,anchor:chapter.paragraphIds[i]}));
+          const updated=alignParagraphs(old,texts);
+          chapter.paragraphIds=updated.map(line=>line.anchor || 'manual-'+crypto.getRandomValues(new Uint32Array(4)).join('-'));
+          const kept=new Set(chapter.paragraphIds);
+          for (const metadata of [chapter.paragraphStyleById,chapter.paragraphAfter]) {
+            for (const id of Object.keys(metadata || {})) if (!kept.has(id)) delete metadata[id];
+          }
+        }
+        chapter.paragraphs=texts; changed();
+      };
       body.append(box);
       card.append(title,body,button('移除新增章节',()=>{draft().addedChapters.splice(index,1); renderAdditions(); changed();}));
       host.append(card);
@@ -608,7 +631,7 @@ const reportWorkspace = (() => {
         },'row-value'));
       });
       tr.insertCell().append(button('删除行',()=>{
-        plan.manuallyEdited = true; copy.rows.splice(r,1);
+        plan.manuallyEdited = true; removeCopyRow(copy,r,plan.templateRow);
         card.replaceWith(copyEditor(plan,copy,index,block)); changed();
       }));
     });
@@ -620,6 +643,27 @@ const reportWorkspace = (() => {
       replacement.querySelector('tbody tr:last-child input')?.focus();
     },'row-add'));
     return card;
+  }
+  function removeCopyRow(copy,index,templateRow) {
+    copy.rows.splice(index,1);
+    if (copy.rowOrigins) {
+      const shifted={};
+      for (const [key,origin] of Object.entries(copy.rowOrigins)) {
+        const row=Number(key);
+        if (row!==index) shifted[row>index?row-1:row]=origin;
+      }
+      copy.rowOrigins=shifted;
+    }
+    if (copy.cellStyles) {
+      const shifted={}, removed=templateRow+index;
+      for (const [key,style] of Object.entries(copy.cellStyles)) {
+        const match=/^r(\d+)c(\d+)$/.exec(key);
+        if (!match) { shifted[key]=style; continue; }
+        const row=Number(match[1]);
+        if (row!==removed) shifted['r'+(row>removed?row-1:row)+'c'+match[2]]=style;
+      }
+      copy.cellStyles=shifted;
+    }
   }
 
   function hasSupplementInput() {
@@ -1005,6 +1049,50 @@ const reportWorkspace = (() => {
       $('report-paragraph').open = true; $('report-slot').value = anchor; renderSlot(); $('report-text').focus(); return;
     }
     $('report-section').focus();
+  }
+  // 编辑提案中的位置属于当前草稿，包含扩表副本和手工新增的章节、段落。
+  function locateEdit(anchor,position={}) {
+    const appended=/^chapter~(\d+)(?:~p(\d+))?$/.exec(anchor);
+    let item;
+    const owner=draft().addedChapters.findIndex(chapter=>chapter.paragraphIds?.includes(anchor));
+    if (appended || owner>=0) {
+      const chapterIndex=owner>=0?owner:Number(appended[1]), chapter=draft().addedChapters[chapterIndex];
+      const lineIndex=owner>=0?chapter.paragraphIds.indexOf(anchor):Number(appended[2]);
+      if (chapter) item={kind:Number.isInteger(lineIndex)?'addedParagraph':'addedTitle',section:chapter.afterSection,
+        chapterIndex,lineIndex};
+    } else {
+      for (const [group,lines] of Object.entries(draft().sectionEdits)) {
+        const index=lines.findIndex((line,i)=>(line.anchor || line.editAnchor || group+'~line'+i)===anchor);
+        if (index>=0 && groups()[group]) { item={kind:'sectionLine',section:groups()[group].section,anchor:group,lineIndex:index}; break; }
+      }
+    }
+    if (item) {
+      showTab('writing');
+      paragraphControl(item,()=>feedback('此段落已更新，请查看当前章节。'))?.field.focus();
+      return;
+    }
+    const instance=/^(.*)@(\d+)$/.exec(anchor);
+    const table=tables.find(t=>t.anchor===(instance?.[1] || anchor));
+    if (!table) { locate(undefined,anchor); return; }
+    locate(table.section,table.anchor);
+    const index=instance?Number(instance[2])-1:0, config=tablePlan(table.anchor), copy=config?.tables[index];
+    const {row,column=0}=position;
+    let field;
+    if (copy) {
+      const card=$('table-copies').children[index];
+      const dataIndex=row-config.templateRow;
+      if (Number.isInteger(row) && dataIndex>=0 && dataIndex<copy.rows.length)
+        field=card?.querySelector('tbody')?.rows[dataIndex]?.cells[column]?.querySelector('input');
+      else if (Number.isInteger(row)) {
+        const original=row<config.templateRow?row:(config.endRow ?? table.block.rows.length-1)+1+dataIndex-copy.rows.length;
+        field=card?.querySelector('.fixed-value[data-row="'+original+'"][data-column="'+column+'"]');
+      }
+      field ??= card?.querySelector('.copy-title');
+    } else if (Number.isInteger(row)) {
+      field=$('table-original').querySelector('[data-row="'+row+'"][data-column="'+column+'"]');
+      if (field) field.tabIndex=-1;
+    }
+    field?.focus();
   }
   return {open};
 })();

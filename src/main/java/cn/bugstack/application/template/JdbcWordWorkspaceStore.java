@@ -140,7 +140,7 @@ final class JdbcWordWorkspaceStore implements WordWorkspaceStore {
             }
         } else {
             if(change.data==null || !change.data.isObject()) throw new IllegalArgumentException("业务记录须为 JSON 对象");
-            long revision=change.kind==Kind.REPORT || change.kind==Kind.AGENT_REPORT
+            long revision=change.kind==Kind.REPORT || change.kind==Kind.AGENT_REPORT || change.kind==Kind.EDIT_PLAN || change.kind==Kind.STYLE
                     ?change.data.path("revision").asLong():change.data.at("/paragraphStyles/revision").asLong();
             String payload=JSON.writeValueAsString(recognition.pack(c,change.kind.name(),change.owner,change.id,(ObjectNode)change.data));
             if(change.op==Operation.INSERT) {

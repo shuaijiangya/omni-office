@@ -1,0 +1,80 @@
+{
+  "schemaVersion": "1.0",
+  "templateId": "omni.regression",
+  "version": "1.0.0",
+  "name": "Omni Office 回归测试报告",
+  "dataSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "required": ["date", "suites", "java", "tests", "executed", "passed", "failures", "errors", "skipped",
+      "executionRate", "passRate", "evidenceId", "groups", "issues", "skips", "hasIssues", "noIssues", "noExecution", "hasSkips"],
+    "$defs": {
+      "counts": {
+        "type": "object", "required": ["tests", "passed", "failures", "errors", "skipped"],
+        "properties": {
+          "tests": {"type": "integer", "minimum": 1},
+          "passed": {"type": "integer", "minimum": 0},
+          "failures": {"type": "integer", "minimum": 0},
+          "errors": {"type": "integer", "minimum": 0},
+          "skipped": {"type": "integer", "minimum": 0}
+        }
+      }
+    },
+    "allOf": [{"$ref": "#/$defs/counts"}],
+    "properties": {
+      "suites": {"type": "integer", "minimum": 1},
+      "executed": {"type": "integer", "minimum": 0},
+      "evidenceId": {"type": "string", "pattern": "^[0-9a-f]{12}$"},
+      "groups": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/counts", "required": ["name"]}},
+      "issues": {"type": "array", "items": {"type": "object", "required": ["suite", "method", "status", "detail"]}},
+      "skips": {"type": "array", "items": {"type": "object", "required": ["reason", "count"]}}
+    }
+  },
+  "documentTemplate": {
+    "schemaVersion": "1.0",
+    "metadata": {"title": "Omni Office 回归测试报告", "subject": "Maven Surefire 用例执行情况"},
+    "layout": {
+      "bodyTitleEnabled": true, "headingNumberingEnabled": false, "pageNumberFooterEnabled": true,
+      "topMarginPoints": 64, "bottomMarginPoints": 60, "leftMarginPoints": 62, "rightMarginPoints": 62,
+      "headerText": "测试环境 Java {{java}}　　报告日期 {{date}}"
+    },
+    "sections": [
+      {
+        "title": "测试结论",
+        "blocks": [
+          {"$if": "hasIssues", "$template": {"type": "paragraph", "text": "本轮回归未通过。共收集 {{tests}} 项用例，跳过 {{skipped}} 项。实际执行的 {{executed}} 项中，{{passed}} 项通过、{{failures}} 项失败、{{errors}} 项报错。"}},
+          {"$if": "noIssues", "$template": {"type": "paragraph", "text": "本轮实际执行的 {{executed}} 项用例均通过。共收集 {{tests}} 项，跳过 {{skipped}} 项。"}},
+          {"$if": "noExecution", "$template": {"type": "paragraph", "text": "本轮未执行任何用例。全部 {{tests}} 项均跳过，无法判断回归结果。"}},
+          {"type": "paragraph", "text": "执行率为 {{executionRate}}。已执行用例的通过率为 {{passRate}}，跳过项不计入通过率。"}
+        ]
+      },
+      {
+        "title": "各模块执行情况",
+        "blocks": [
+          {"type": "table", "headers": ["测试范围", "收集", "通过", "失败", "错误", "跳过"],
+           "columnWidths": [142, 65, 65, 65, 65, 65],
+           "rows": [
+             {"$each": "groups", "$template": ["{{item.name}}", "{{item.tests}}", "{{item.passed}}", "{{item.failures}}", "{{item.errors}}", "{{item.skipped}}"]},
+             ["合计", "{{tests}}", "{{passed}}", "{{failures}}", "{{errors}}", "{{skipped}}"]
+           ]}
+        ]
+      },
+      {
+        "title": "复核与跟进",
+        "blocks": [
+          {"$each": "issues", "$template": {"type": "paragraph", "text": "{{item.suite}} 的 {{item.method}} {{item.status}}。{{item.detail}}"}},
+          {"$if": "hasSkips", "$template": {"type": "paragraph", "text": "另有 {{skipped}} 项未验证。若发布范围涉及下列功能，建议补齐运行条件后再测。"}},
+          {"$if": "hasSkips", "$template": {"type": "table", "headers": ["跳过原因", "用例数"], "columnWidths": [337, 130],
+            "rows": [{"$each": "skips", "$template": ["{{item.reason}}", "{{item.count}}"]}]}},
+          {"$if": "noIssues", "$template": {"type": "paragraph", "text": "本次结论只覆盖实际执行的用例，不能据此推断生产环境的可用性。"}}
+        ]
+      },
+      {
+        "title": "数据来源与口径",
+        "blocks": [
+          {"type": "paragraph", "text": "本报告按测试类包名分组，逐例核对 {{suites}} 份 Maven Surefire XML。跳过原因来自用例记录。可在 evidence.json（SHA-256 前 12 位 {{evidenceId}}）中按类名查找用例状态和原文件摘要。"}
+        ]
+      }
+    ]
+  }
+}

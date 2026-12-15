@@ -160,6 +160,43 @@ public final class FileWordContentTemplates {
         } finally { Files.deleteIfExists(temp); }
     }
 
+    /** Save paragraph text and any accompanying style patch in a single revision. Keep the uploaded source immutable and the style overrides reversible. */
+    public ObjectNode saveParagraphText(String id,JsonNode request) throws IOException {
+        if(kind!=DOCUMENT || !request.path("paragraphEdits").isObject() || request.path("paragraphEdits").isEmpty())
+            throw new IllegalArgumentException("请选择需要修改的模板段落");
+        synchronized(layoutLock(id)) {
+            ObjectNode record=read(id);
+            int revision=record.at("/paragraphStyles/revision").intValue();
+            if(!record.at("/paragraphStyles/revision").equals(request.path("revision")))
+                throw new java.util.ConcurrentModificationException("模板已有更新，请刷新后重新修改");
+            if(request.has("patch"))applyParagraphStyle(id,record,request);
+            ObjectNode base=record.deepCopy();
+            base.putObject("paragraphStyles").putObject("byAnchor");
+            ObjectNode draft=JSON.createObjectNode();
+            draft.set("sourceSha256",request.path("sourceSha256"));
+            draft.set("paragraphEdits",request.get("paragraphEdits"));
+            byte[] bytes=exportRecord(id,base,draft);
+            Path temp=Files.createTempFile(directory(id),".editing-",".docx");
+            try {
+                Files.write(temp,bytes);
+                ObjectNode parsed=JSON.createObjectNode();
+                try { recognize(temp,parsed); }
+                catch(Exception invalid) { throw new IOException("不能识别编辑后的 Word",invalid); }
+                String digest=parsed.at("/source/sha256").asText();
+                record.putObject("reportLayout").put("sourceSha256",record.at("/source/sha256").asText()).put("sha256",digest);
+                for(String key:java.util.List.of("format","sections","frontMatter"))record.set(key,parsed.required(key));
+                record.with("source").set("pagination",parsed.at("/source/pagination"));
+                record.with("paragraphStyles").put("revision",Math.incrementExact(revision));
+                var summary=store.get(DOCUMENT_SUMMARY,"",id).put("sectionCount",record.required("sections").size());
+                // Publish the file before atomically advancing both indexes. Old readers still use their own digest.
+                Files.move(temp,temp.resolveSibling("report-layout-"+digest+".docx"),
+                        StandardCopyOption.ATOMIC_MOVE,StandardCopyOption.REPLACE_EXISTING);
+                store.write(Change.compare(DOCUMENT,"",id,revision,record),Change.update(DOCUMENT_SUMMARY,"",id,summary));
+                return record;
+            } finally { Files.deleteIfExists(temp); }
+        }
+    }
+
     public ObjectNode saveParagraphStyle(String id, JsonNode request) throws IOException {
         synchronized(layoutLock(id)) {
             var record=read(id);
@@ -167,39 +204,45 @@ public final class FileWordContentTemplates {
             if(!request.path("revision").isIntegralNumber()) throw new IllegalArgumentException("缺少样式版本");
             if(!current.get("revision").equals(request.get("revision")))
                 throw new java.util.ConcurrentModificationException("此文档样式已在其他窗口更新，请刷新后重新修改");
-            boolean reset=request.path("reset").isBoolean() && request.get("reset").booleanValue();
-            if(request.has("reset") && !reset || (reset?1:0)+(request.has("patch")?1:0)+(request.has("style")?1:0)!=1)
-                throw new IllegalArgumentException("请提交样式、修改的属性或恢复原样式操作");
-            JsonNode patch=request.path("patch");
-            if(request.has("patch")) WordParagraphStyle.validatePatch(patch);
-            if(request.has("style")) WordParagraphStyle.validate(request.get("style"));
-            var targets=styleTargets(id,record,request);
-            ObjectNode overrides=current.with("byAnchor");
-            boolean changed=false;
-            for(var target:targets.entrySet()) {
-                String anchor=target.getKey();
-                JsonNode old=overrides.path(anchor);
-                ObjectNode next=request.has("style")?((ObjectNode)request.get("style")).deepCopy():
-                        !reset && old.isObject()?((ObjectNode)old).deepCopy():JSON.createObjectNode();
-                patch.fields().forEachRemaining(field -> {
-                    if(field.getValue().isNull()) next.remove(field.getKey()); else next.set(field.getKey(),field.getValue());
-                });
-                if(next.equals(old) || next.isEmpty() && old.isMissingNode()) continue;
-                changed=true;
-                if(next.isEmpty()) {
-                    overrides.remove(anchor);
-                    if(current.path("nativeRefs").isObject()) ((ObjectNode)current.get("nativeRefs")).remove(anchor);
-                } else {
-                    overrides.set(anchor,next);
-                    if(target.getValue()!=null) current.with("nativeRefs").put(anchor,target.getValue());
-                }
-            }
-            if(!changed) return current;
-            if(current.path("nativeRefs").isEmpty()) current.remove("nativeRefs");
+            if(!applyParagraphStyle(id,record,request)) return current;
             current.put("revision",Math.incrementExact(current.get("revision").intValue()));
             store.write(Change.compare(kind,owner,id,request.path("revision").asLong(),record));
             return current;
         }
+    }
+
+    private boolean applyParagraphStyle(String id,ObjectNode record,JsonNode request) throws IOException {
+        ObjectNode current=(ObjectNode)record.required("paragraphStyles");
+        boolean reset=request.path("reset").isBoolean() && request.get("reset").booleanValue();
+        if(request.has("reset") && !reset || (reset?1:0)+(request.has("patch")?1:0)+(request.has("style")?1:0)!=1)
+            throw new IllegalArgumentException("请提交样式、修改的属性或恢复原样式操作");
+        JsonNode patch=request.path("patch");
+        if(request.has("patch")) WordParagraphStyle.validatePatch(patch);
+        if(request.has("style")) WordParagraphStyle.validate(request.get("style"));
+        var targets=styleTargets(id,record,request);
+        ObjectNode overrides=current.with("byAnchor");
+        boolean changed=false;
+        for(var target:targets.entrySet()) {
+            String anchor=target.getKey();
+            JsonNode old=overrides.path(anchor);
+            ObjectNode next=request.has("style")?((ObjectNode)request.get("style")).deepCopy():
+                    !reset && old.isObject()?((ObjectNode)old).deepCopy():JSON.createObjectNode();
+            patch.fields().forEachRemaining(field -> {
+                if(field.getValue().isNull()) next.remove(field.getKey()); else next.set(field.getKey(),field.getValue());
+            });
+            if(next.equals(old) || next.isEmpty() && old.isMissingNode()) continue;
+            changed=true;
+            if(next.isEmpty()) {
+                overrides.remove(anchor);
+                if(current.path("nativeRefs").isObject()) ((ObjectNode)current.get("nativeRefs")).remove(anchor);
+            } else {
+                overrides.set(anchor,next);
+                if(target.getValue()!=null) current.with("nativeRefs").put(anchor,target.getValue());
+            }
+        }
+        if(!changed) return false;
+        if(current.path("nativeRefs").isEmpty()) current.remove("nativeRefs");
+        return true;
     }
 
     private java.util.Map<String,String> styleTargets(String id,ObjectNode record,JsonNode request) throws IOException {
@@ -310,7 +353,9 @@ public final class FileWordContentTemplates {
         if (!needsPageLayout(stored)) return stored;
         ObjectNode parsed = JSON.createObjectNode();
         try {
-            recognize(source(id), parsed);
+            Path original=source(id);
+            // Legacy .doc imports keep the binary file's identity even when a DOCX layout is available.
+            recognize(stored.has("reportLayout")?layoutBase(stored,original):original,parsed);
         } catch (NoSuchFileException missingSource) {
             return stored;
         } catch (Exception e) {
@@ -330,7 +375,7 @@ public final class FileWordContentTemplates {
             measured=((ObjectNode)previous).deepCopy().put("version",WordContentReader.PAGINATION_VERSION);
         }
         stored.with("source").set("pagination", measured);
-        stored.with("source").set("sha256", parsed.at("/source/sha256"));
+        if(!stored.has("reportLayout")) stored.with("source").set("sha256", parsed.at("/source/sha256"));
         ensureParagraphStyles(stored);
         stored.set("format", parsed.required("format"));
         var refs = new java.util.HashMap<String,String>();
@@ -435,7 +480,12 @@ public final class FileWordContentTemplates {
     }
 
     public byte[] export(String id, JsonNode draft) throws IOException {
-        return exportRecord(id,read(id),draft);
+        var record=read(id);
+        // The uploaded file keeps its digest even when the edited layout has advanced.
+        if(draft!=null && draft.has("expectedRevision") &&
+                !record.at("/paragraphStyles/revision").equals(draft.get("expectedRevision")))
+            throw new java.util.ConcurrentModificationException("模板内容已更新，请重新打开后再导出");
+        return exportRecord(id,record,draft);
     }
 
     private byte[] exportRecord(String id,ObjectNode record,JsonNode draft) throws IOException {
@@ -488,7 +538,8 @@ public final class FileWordContentTemplates {
                 styles.set(entry.getKey(),entry.getValue());
             });
         }
-        return NativeWordReport.export(layout,effectiveFormat,edits,sections,styles,draft.path("tablePlans"));
+        return NativeWordReport.export(layout,effectiveFormat,edits,sections,styles,draft.path("tablePlans"),
+                draft.path("wordEditProseGuards"));
     }
 
     private Path layoutBase(ObjectNode record,Path original) throws IOException {
@@ -675,6 +726,19 @@ public final class FileWordContentTemplates {
         ArrayNode result = JSON.createArrayNode();
         store.list(DOCUMENT_SUMMARY,"").values().forEach(result::add);
         return result;
+    }
+
+    public ObjectNode rename(String id,String name)throws IOException{
+        if(kind!=DOCUMENT || name==null || name.isBlank() || name.length()>180 || name.contains("/")
+                || name.contains("\\") || name.codePoints().anyMatch(Character::isISOControl))
+            throw new IllegalArgumentException("模板名称无效");
+        synchronized(layoutLock(id)){
+            var record=read(id).put("name",name.strip());
+            var summary=store.get(DOCUMENT_SUMMARY,"",id).put("name",name.strip());
+            store.write(Change.compare(DOCUMENT,"",id,record.at("/paragraphStyles/revision").asLong(),record),
+                    Change.update(DOCUMENT_SUMMARY,"",id,summary));
+            return summary;
+        }
     }
 
     public void delete(String id) throws IOException {

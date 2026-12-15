@@ -40,7 +40,9 @@ public final class OpenAiCompatibleStructuredAiClient implements StructuredAiCli
     private final String model;
     private final String apiKey;
     private final Duration timeout;
-    private final double temperature;
+    private final Double temperature;
+    private final Double topP;
+    private final Integer maxTokens;
     private final String reasoningEffort;
     private final ResponseFormatMode responseFormatMode;
     private final HttpClient httpClient;
@@ -75,6 +77,13 @@ public final class OpenAiCompatibleStructuredAiClient implements StructuredAiCli
                                                Duration timeout, double temperature, String reasoningEffort,
                                                ResponseFormatMode responseFormatMode,
                                                HttpClient httpClient, ObjectMapper objectMapper) {
+        this(chatEndpoint,model,apiKey,timeout,temperature,null,null,reasoningEffort,responseFormatMode,httpClient,objectMapper);
+    }
+
+    /** Null sampling and output parameters leave the provider defaults in effect. */
+    public OpenAiCompatibleStructuredAiClient(URI chatEndpoint, String model, String apiKey, Duration timeout,
+                                               Double temperature, Double topP, Integer maxTokens, String reasoningEffort,
+                                               ResponseFormatMode responseFormatMode, HttpClient httpClient, ObjectMapper objectMapper) {
         if (chatEndpoint == null || model == null || model.trim().isEmpty() || timeout == null
                 || timeout.isZero() || timeout.isNegative() || responseFormatMode == null
                 || httpClient == null || objectMapper == null) {
@@ -86,9 +95,14 @@ public final class OpenAiCompatibleStructuredAiClient implements StructuredAiCli
                 || chatEndpoint.getQuery() != null || chatEndpoint.getFragment() != null) {
             throw new IllegalArgumentException("OpenAI endpoint must be an http(s) URL without credentials, query or fragment");
         }
-        if (!Double.isFinite(temperature) || temperature < 0D || temperature > 2D) {
+        if (temperature != null && (!Double.isFinite(temperature) || temperature < 0D || temperature > 2D)) {
             throw new IllegalArgumentException("OpenAI temperature must be between 0 and 2");
         }
+        if (topP != null && (!Double.isFinite(topP) || topP < 0D || topP > 1D))
+            throw new IllegalArgumentException("Top P must be between 0 and 1");
+        if (maxTokens != null && maxTokens < 1) throw new IllegalArgumentException("Token limit must be positive");
+        this.topP = topP;
+        this.maxTokens = maxTokens;
         this.chatEndpoint = normalizeEndpoint(chatEndpoint);
         this.model = model.trim();
         this.apiKey = apiKey == null ? null : apiKey.trim();
@@ -177,7 +191,9 @@ public final class OpenAiCompatibleStructuredAiClient implements StructuredAiCli
         ObjectNode body = objectMapper.createObjectNode();
         body.put("model", model);
         body.put("stream", false);
-        body.put("temperature", temperature);
+        if (temperature != null) body.put("temperature", temperature);
+        if (topP != null) body.put("top_p", topP);
+        if (maxTokens != null) body.put("max_tokens", maxTokens);
         if (reasoningEffort != null) {
             body.put("reasoning_effort", reasoningEffort);
         }

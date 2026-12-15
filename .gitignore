@@ -1,4 +1,13 @@
 # Build outputs and local proprietary dependencies
+.report-studio/
+**/ai/model-settings.json
+**/ai/traces.jsonl
+*.key
+*.pem
+.env.*
+!.env.example
+docs/generated/report-studio-*/
+docs/generated/agentscope-regression-*/
 target/
 lib/
 tools/echarts/node_modules/

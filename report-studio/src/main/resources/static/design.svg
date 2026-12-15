@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 220 106" fill="none">
+<defs>
+<linearGradient id="a" x1=".04" y1=".96" x2=".93" y2=".02"><stop stop-color="#1646c3"/><stop offset=".63" stop-color="#4389fb"/><stop offset="1" stop-color="#92dfff"/></linearGradient>
+<linearGradient id="b" x1="0" y1="0" x2="1" y2=".89"><stop stop-color="#92dfff"/><stop offset=".65" stop-color="#4389fb"/><stop offset="1" stop-color="#1646c3"/></linearGradient>
+<linearGradient id="c" x2=".23" y2="1"><stop stop-color="white" stop-opacity=".94"/><stop offset=".62" stop-color="#92dfff" stop-opacity=".5"/><stop offset="1" stop-color="#4389fb" stop-opacity=".44"/></linearGradient>
+<linearGradient id="edge" x2=".25" y2="1"><stop stop-color="#fff"/><stop offset="1" stop-color="white" stop-opacity=".34"/></linearGradient>
+<pattern id="g" width="20" height="20" patternUnits="userSpaceOnUse"><path d="M20 0H0V20" stroke="#4389fb" stroke-width=".8" opacity=".4"/></pattern>
+<radialGradient id="ground"><stop stop-color="#1646c3" stop-opacity=".43"/><stop offset="1" stop-color="#92dfff" stop-opacity="0"/></radialGradient>
+</defs>
+<rect width="220" height="106" fill="url(#g)"/>
+<ellipse cx="112" cy="89" rx="74" ry="16" fill="url(#ground)"/>
+
+<g stroke="#4a88fa" stroke-width=".85" opacity=".7"><path d="M34 72 111 32 180 71 112 104Z" stroke-dasharray="3 3"/>
+<path d="m54 38 55-28 57 28-55 27Z" stroke-dasharray="3 3"/><path d="M54 38v24m112-24v24M110 4v96" stroke-dasharray="3 3" />
+<circle cx="54" cy="38" r="2.4" fill="white"/><circle cx="166" cy="38" r="2.4" fill="white"/><circle cx="35" cy="72" r="2.4" fill="white"/></g>
+<g stroke="url(#edge)" stroke-width="1.25" stroke-linejoin="round">
+<path d="m75 47 35 17 35-17v27l-35 18-35-18z" fill="url(#a)"/>
+<path d="m75 47 35 17v28L75 74Z" fill="url(#c)"/>
+<path d="m75 47 35-17 35 17-35 17z" fill="url(#b)"/>
+<path d="m75 31 35-17 35 17-35 18z" fill="url(#a)"/>
+<path d="m75 31 35 18 35-18v11l-35 18-35-18Z" fill="url(#b)" opacity=".87"/>
+<path d="m75 31 35 18v11L75 42Z" fill="url(#c)"/>
+<path d="m110 14 35 17-35 18-35-18z" fill="url(#c)" opacity=".57"/>
+<path d="m92 40 35-18m-34 0 35 18M110 49v11" opacity=".8"/><path d="m75 56 35 18 35-18m-70 9 35 18 35-18" opacity=".65"/>
+</g></svg>

@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 220 106" fill="none">
+<defs>
+<linearGradient id="a" x1=".04" y1=".96" x2=".93" y2=".02"><stop stop-color="#ee561a"/><stop offset=".63" stop-color="#ff993a"/><stop offset="1" stop-color="#ffde87"/></linearGradient>
+<linearGradient id="b" x1="0" y1="0" x2="1" y2=".89"><stop stop-color="#ffde87"/><stop offset=".65" stop-color="#ff993a"/><stop offset="1" stop-color="#ee561a"/></linearGradient>
+<linearGradient id="c" x2=".23" y2="1"><stop stop-color="white" stop-opacity=".94"/><stop offset=".62" stop-color="#ffde87" stop-opacity=".5"/><stop offset="1" stop-color="#ff993a" stop-opacity=".44"/></linearGradient>
+<linearGradient id="edge" x2=".25" y2="1"><stop stop-color="#fff"/><stop offset="1" stop-color="white" stop-opacity=".34"/></linearGradient>
+<pattern id="g" width="20" height="20" patternUnits="userSpaceOnUse"><path d="M20 0H0V20" stroke="#ff993a" stroke-width=".8" opacity=".4"/></pattern>
+<radialGradient id="ground"><stop stop-color="#ee561a" stop-opacity=".43"/><stop offset="1" stop-color="#ffde87" stop-opacity="0"/></radialGradient>
+</defs>
+<rect width="220" height="106" fill="url(#g)"/>
+<ellipse cx="112" cy="89" rx="74" ry="16" fill="url(#ground)"/>
+
+<path d="m49 76 123-36M46 55l123-36M57 90l120-36" stroke="#f6ac5f" opacity=".78" stroke-dasharray="3 4"/>
+<g stroke="url(#edge)" stroke-width="1.2" stroke-linejoin="round">
+<path d="m60 79 86-24 23 11-87 26Z" fill="url(#c)"/>
+<g transform="translate(69 81)"><path d="M0 0v-21l20-6 10 5V-1L10 5Z" fill="url(#a)"/><path d="M0 0v-21l10 5V5Z" fill="url(#c)"/><path d="M0 -21l20-6 10 5-20 6Z" fill="url(#c)"/></g><g transform="translate(97 73)"><path d="M0 0v-36l20-6 10 5V-1L10 5Z" fill="url(#a)"/><path d="M0 0v-36l10 5V5Z" fill="url(#c)"/><path d="M0 -36l20-6 10 5-20 6Z" fill="url(#c)"/></g><g transform="translate(125 65)"><path d="M0 0v-51l20-6 10 5V-1L10 5Z" fill="url(#a)"/><path d="M0 0v-51l10 5V5Z" fill="url(#c)"/><path d="M0 -51l20-6 10 5-20 6Z" fill="url(#c)"/></g>
+</g><path d="m57 47 29-20 13 2 19-15m-11 1 11-1-2 11" stroke="#fa862b" stroke-linejoin="round" stroke-linecap="round" stroke-width="2.5"/></svg>
