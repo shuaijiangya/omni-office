@@ -11,12 +11,15 @@ import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 import java.util.*;
 
-/** Each writer, reviewer and repair turn owns a fresh ReAct agent, model adapter and isolated toolkit. */
+/** 为每次写作、审查和修复分别创建 AgentScope 实例，角色之间不共享工具和消息。 */
 final class OfficeReAct implements Model {
     private static final ObjectMapper JSON=new ObjectMapper();
     private final OfficeAgent session;
     private volatile Exception failure;
-    OfficeReAct(OfficeAgent session){this.session=session;}
+    OfficeReAct(OfficeAgent session) {
+        if (session == null) throw new IllegalArgumentException("缺少 Agent 会话");
+        this.session = session;
+    }
 
     void run() throws Exception {
         var kit=new Toolkit();
@@ -38,14 +41,21 @@ final class OfficeReAct implements Model {
         return Mono.fromCallable(()->{
             if(failure!=null)throw failure;
             if(session.complete())return response(TextBlock.builder().text("完成").build(),"stop");
+            if (messages == null || messages.stream().anyMatch(Objects::isNull) || tools == null
+                    || tools.stream().anyMatch(t -> t == null || t.getName() == null || t.getParameters() == null)) {
+                throw new IllegalArgumentException("缺少有效的消息或工具声明");
+            }
+            // SDK 注册目录和角色授权取交集，模型只能看到当前可用的工具。
             var catalog=JSON.createArrayNode();
             for(var tool:tools)if(session.tools().containsKey(tool.getName()))
                 catalog.addObject().put("name",tool.getName()).put("description",tool.getDescription())
                         .set("parameters",JSON.valueToTree(tool.getParameters()));
             var history=JSON.createArrayNode();
+            // 按调用标识配对参数和观察结果，同一工具可能在不同章节被多次调用。
             var calls=new HashMap<String,ToolUseBlock>();
             for(var msg:messages)for(var use:msg.getContentBlocks(ToolUseBlock.class))calls.put(use.getId(),use);
             for(var msg:messages)for(var result:msg.getContentBlocks(ToolResultBlock.class)){
+                if (result == null || result.getOutput() == null) throw new IllegalStateException("工具缺少执行结果");
                 for(var block:result.getOutput())if(block instanceof TextBlock text){
                     var entry=history.addObject().put("tool",result.getName()).put("result",text.getText());
                     var call=calls.get(result.getId());
@@ -72,7 +82,10 @@ final class OfficeReAct implements Model {
             return Mono.fromCallable(()->{
                 if(failure!=null)throw failure;
                 try {
-                    String text=session.invoke(name,JSON.valueToTree(params.getInput()));
+                    if (params == null) throw new IllegalArgumentException("缺少工具调用上下文");
+                    // 无参工具可省略输入，有必填项的工具仍由 schema 校验并拒绝空参数。
+                    var input = params.getInput() == null ? Map.of() : params.getInput();
+                    String text=session.invoke(name,JSON.valueToTree(input));
                     return ToolResultBlock.text(text).withState(ToolResultState.SUCCESS);
                 } catch(Exception e){failure=e;throw e;}
             });

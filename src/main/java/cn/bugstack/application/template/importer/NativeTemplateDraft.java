@@ -9,6 +9,7 @@ import java.io.ByteArrayInputStream;
 import java.util.zip.ZipInputStream;
 
 import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.*;
 import java.util.zip.ZipFile;
@@ -21,7 +22,14 @@ public final class NativeTemplateDraft {
     private static final JsonNodeFactory JSON=JsonNodeFactory.instance;
     private NativeTemplateDraft(){}
 
+    /**
+     * 从导入记录解析内容锚点，保护不可改写的对象。
+     * @param record 含章节数组的内容模板记录
+     * @return 可供生成或修改的有序块
+     * @throws IllegalArgumentException 缺少有效章节
+     */
     public static ArrayNode read(JsonNode record) {
+        if(record==null || !record.path("sections").isArray())throw new IllegalArgumentException("缺少内容模板章节");
         var blocks=JSON.arrayNode();
         Set<String> prose=new HashSet<>();
         for(var group:record.at("/format/sectionTextGroups"))
@@ -74,15 +82,26 @@ public final class NativeTemplateDraft {
         return node;
     }
 
+    /**
+     * 检查内容块标识、锁定对象、章节顺序及表格形状。
+     * @param original 模板原始正文数组
+     * @param draft 待导出正文数组
+     * @throws IllegalArgumentException 结构不满足模板约束
+     */
     public static void validate(JsonNode original,JsonNode draft){
+        if(original==null || !original.isArray() || original.isEmpty() || draft==null)throw new IllegalArgumentException("缺少模板或正文块");
         if(!draft.isArray() || draft.isEmpty() || draft.size()>5000 || draft.toString().length()>2_000_000)
             throw new IllegalArgumentException("模板稿件为空或超出处理上限");
         var remaining=new LinkedHashMap<String,JsonNode>();
-        for(var b:original)remaining.put(b.required("id").asText(),b);
+        for (var b : original) {
+            if (remaining.put(blockId(b), b) != null) {
+                throw new IllegalArgumentException("模板中的内容位置重复");
+            }
+        }
         Set<String> ids=new HashSet<>();
         int cursor=0;
         for(var b:draft){
-            String id=b.required("id").asText();
+            String id=blockId(b);
             if(!ids.add(id))throw new IllegalArgumentException("内容位置重复");
             JsonNode old=remaining.remove(id);
             if(old==null){
@@ -108,20 +127,73 @@ public final class NativeTemplateDraft {
         for(var old:remaining.values())if(old.has("level") || old.path("locked").asBoolean())
             throw new IllegalArgumentException("不能删除模板标题或受保护的内容");
     }
+    // 先检查每个锚点的结构，防止缺失值被 asText() 隐式写成 "null"。
+    private static String blockId(JsonNode block) {
+        if (block == null || !block.isObject() || !block.path("id").isTextual() || block.path("id").asText().isBlank()
+                || !block.path("type").isTextual() || block.path("type").asText().isBlank()) {
+            throw new IllegalArgumentException("正文块缺少有效的标识或类型");
+        }
+        if (block.has("rows")) {
+            if (!block.path("rows").isArray()) throw new IllegalArgumentException("缺少表格行数组");
+            for (var row : block.path("rows")) {
+                if (!row.isArray()) throw new IllegalArgumentException("表格行必须为数组");
+                for (var cell : row) {
+                    if (!cell.isTextual()) throw new IllegalArgumentException("单元格内容必须为文字");
+                }
+            }
+        } else if (!block.path("text").isTextual()) {
+            throw new IllegalArgumentException("正文块缺少文字");
+        }
+        return block.path("id").asText();
+    }
+
     private static int rowIndex(JsonNode b,int r,int size){
         return Math.min(size-1,b.path("sourceRows").path(r).asInt(r));
     }
 
+    /**
+     * 按模板锚点回填正文，保留原生排版。
+     * @param frozen 内容模板文件
+     * @param original 模板原始正文块
+     * @param draft 待导出的正文块
+     * @return DOCX 字节
+     * @throws IllegalArgumentException 模板、正文或排版参数无效
+     * @throws IOException 无法读取或写入 Word 文件
+     */
     public static byte[] render(Path frozen,JsonNode original,JsonNode draft)throws IOException{
         return render(frozen,original,draft,JSON.objectNode());
     }
 
+    /**
+     * 按模板锚点回填正文，对全文应用文字样式。
+     * @param frozen 内容模板文件
+     * @param original 模板原始正文块
+     * @param draft 待导出的正文块
+     * @param typography 已解析的样式规则，空对象表示保留原排版
+     * @return DOCX 字节
+     * @throws IllegalArgumentException 模板、正文或排版参数无效
+     * @throws IOException 无法读取或写入 Word 文件
+     */
     public static byte[] render(Path frozen,JsonNode original,JsonNode draft,JsonNode typography)throws IOException{
         return render(frozen,original,draft,typography,false);
     }
 
-    /** Scope style changes to the edited blocks when revising an existing Word document. */
+    /**
+     * 按模板锚点回填正文，按范围应用文字样式。
+     * @param frozen 内容模板文件
+     * @param original 模板原始正文块
+     * @param draft 待导出的正文块
+     * @param typography 已解析的样式规则，空对象表示保留原排版
+     * @param editedOnly 为真时只修改变更块的排版
+     * @return DOCX 字节
+     * @throws IllegalArgumentException 模板、正文或排版参数无效
+     * @throws IOException 无法读取或写入 Word 文件
+     */
     public static byte[] render(Path frozen,JsonNode original,JsonNode draft,JsonNode typography,boolean editedOnly)throws IOException{
+        if (frozen == null || !Files.isRegularFile(frozen) || typography == null
+                || (!typography.isObject() && !typography.isMissingNode())) {
+            throw new IllegalArgumentException("缺少可读取的 Word 模板或有效的样式规则");
+        }
         validate(original,draft);
         try(ZipFile zip=new ZipFile(frozen.toFile());
             var in=zip.getInputStream(zip.getEntry(NativeWordStyles.MAIN))){
@@ -253,8 +325,18 @@ public final class NativeTemplateDraft {
         }
         return tbl;
     }
-    /** Compare the requested content with the serialized package, independent of the writer's DOM. */
+    /**
+     * 从已序列化文件重新读取正文和表格，避免只检查渲染器内存中的数据。
+     * @param bytes Word 文件内容
+     * @param draft 预期正文块
+     * @throws IllegalArgumentException 缺少正文或文件
+     * @throws IOException 回读失败或内容不一致
+     */
     public static void verifyOutput(byte[] bytes,JsonNode draft)throws IOException{
+        if (bytes == null || bytes.length == 0 || draft == null || !draft.isArray() || draft.isEmpty()) {
+            throw new IllegalArgumentException("缺少已导出的 Word 文件或正文块");
+        }
+        for (var block : draft) blockId(block);
         verifyOutput(bytes,draft,JSON.objectNode(),null);
     }
     private static void verifyOutput(byte[] bytes,JsonNode draft,JsonNode typography,JsonNode unchanged)throws IOException{

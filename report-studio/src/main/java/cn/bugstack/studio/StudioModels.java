@@ -6,7 +6,7 @@ import cn.bugstack.application.ai.StructuredAiRequest;
 import cn.bugstack.application.ai.observability.JsonLinesAiTraceStore;
 import cn.bugstack.application.ai.observability.TracingStructuredAiClient;
 import cn.bugstack.application.ai.openai.OpenAiCompatibleStructuredAiClient;
-import cn.bugstack.application.external.http.McpHttpServerMain;
+import cn.bugstack.application.ai.AgentModelFactory;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
@@ -54,6 +54,9 @@ final class StudioModels implements StructuredAiClient {
     }
 
     StudioModels(Path root,Map<String,String> env,StructuredAiClient original)throws IOException{
+        if (root == null || env == null || env.values().stream().anyMatch(java.util.Objects::isNull)) {
+            throw new IllegalArgumentException("模型配置需要有效的工作区与环境参数");
+        }
         file=root.resolve("ai/model-settings.json");
         traces=new JsonLinesAiTraceStore(root.resolve("ai/traces.jsonl"));
         String srs=env.getOrDefault("OMNI_OFFICE_SRS_OPENAI_KEY_FILE","").strip();
@@ -86,9 +89,12 @@ final class StudioModels implements StructuredAiClient {
     String revision(){return active.revision;}
     @Override public String modelName(){return active.name();}
     @Override public String generateJson(StructuredAiRequest request){
+        if (request == null) throw new IllegalArgumentException("模型请求不能为空");
         var selected=snapshot();
         if(selected==null)throw new IllegalStateException("请先配置生成模型和密钥。");
-        return selected.generateJson(request);
+        String result = selected.generateJson(request);
+        if (result == null || result.isBlank()) throw new IllegalStateException("模型未返回内容");
+        return result;
     }
 
     ObjectNode info(){
@@ -154,11 +160,12 @@ final class StudioModels implements StructuredAiClient {
         var client=new OpenAiCompatibleStructuredAiClient(options.endpoint(),options.model,key,
                 Duration.ofSeconds(options.timeoutSeconds),options.temperature,options.topP,options.maxTokens,
                 null,OpenAiCompatibleStructuredAiClient.ResponseFormatMode.JSON_OBJECT,http,JSON);
-        var reports=McpHttpServerMain.authoringClient(client,defaults.client);
+        var reports=AgentModelFactory.authoringClient(client,defaults.client);
         return new State(options,key,new TracingStructuredAiClient(reports,traces,"openai-compatible",options.model),true);
     }
 
     private State candidate(JsonNode input){
+        if (input == null || !input.isObject()) throw new IllegalArgumentException("请提供模型配置对象");
         var current=active;
         if(!current.revision.equals(input.path("revision").asText()))throw new ConcurrentModificationException();
         if(input.path("reset").isBoolean() && input.get("reset").booleanValue())

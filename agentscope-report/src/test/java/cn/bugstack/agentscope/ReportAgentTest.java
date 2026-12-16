@@ -30,6 +30,21 @@ class ReportAgentTest {
             """;
     @TempDir Path root;
 
+    @Test
+    void rejectsMissingExternalObjectsAndOutOfOrderTools() {
+        Path template = Path.of(CONTENT);
+        Path style = Path.of(STYLE);
+        assertThrows(IllegalArgumentException.class, () -> new ReportAgent(null, style, root, List.of(root)));
+        assertThrows(IllegalArgumentException.class, () -> new ReportAgent(template, style, root, null));
+        assertThrows(IllegalArgumentException.class, () -> ReportAgent.main(null));
+        var tools = new ReportTools(template, style, List.of(root));
+        assertThrows(IllegalStateException.class, tools::assemble);
+        assertThrows(IllegalStateException.class, tools::exportWord);
+        assertThrows(IllegalStateException.class, tools::verifyWord);
+        assertThrows(IllegalArgumentException.class, () -> new AuthoringRuntime().act(null));
+        assertThrows(IllegalArgumentException.class, () -> new AuthoringRuntime().run(null));
+    }
+
     private Path run(String results) throws Exception {
         Files.writeString(root.resolve("TEST-Draft.xml"), results);
         Path output = root.resolve("run");

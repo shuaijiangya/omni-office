@@ -1,6 +1,13 @@
 package cn.bugstack.application.diagram;
 
+import cn.bugstack.application.artifact.LocalDiagramArtifactStore;
+import cn.bugstack.office.diagram.api.VisioDiagramArtifact;
+import cn.bugstack.office.diagram.api.VisioDiagramRenderer;
 import cn.bugstack.office.diagram.model.DiagramDefinition;
+import org.junit.jupiter.api.io.TempDir;
+
+import java.nio.file.Path;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import cn.bugstack.office.diagram.model.DiagramType;
 import cn.bugstack.protocol.diagram.DiagramEdgeSpec;
 import cn.bugstack.protocol.diagram.DiagramNodeSpec;
@@ -48,6 +55,27 @@ class DiagramSpecValidatorAndCompilerTest {
 
         assertTrue(result.getViolations().stream().anyMatch(error ->
                 "NODE_TYPE_NOT_ALLOWED".equals(error.getCode())));
+    }
+
+    @Test
+    void incompleteRendererResultCannotBePublished(@TempDir Path root) {
+        VisioDiagramRenderer missing = new VisioDiagramRenderer() {
+            @Override public VisioDiagramArtifact render(DiagramDefinition d, Path vsdx) { return null; }
+            @Override public VisioDiagramArtifact render(DiagramDefinition d, Path vsdx, Path png) { return null; }
+        };
+        var service = new DefaultDiagramGenerationService(new DiagramSpecValidator(),
+                new DiagramSpecCompiler(), missing, new LocalDiagramArtifactStore(root));
+        assertThrows(IllegalArgumentException.class, () -> service.generate(null));
+        assertThrows(IllegalStateException.class, () -> service.generate(flow()));
+    }
+
+    @Test
+    void validDiagramReturnsBothArtifacts(@TempDir Path root) {
+        var service = new DefaultDiagramGenerationService(new LocalDiagramArtifactStore(root));
+        var result = service.generate(flow());
+        assertEquals(DiagramTypeSpec.FLOW, result.getType());
+        assertTrue(result.getVsdx().getSize() > 0);
+        assertTrue(result.getPreview().getSize() > 0);
     }
 
     private DiagramSpec flow() {

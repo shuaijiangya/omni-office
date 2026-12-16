@@ -15,7 +15,7 @@
 
 ## 查看完整补全效果
 
-先执行上述样本生成命令，再运行[完整写回示例测试](../src/test/java/cn/bugstack/application/completion/ComplexSourceDocxCompletedExampleTest.java)：
+先执行上述样本生成命令，再运行[完整写回示例测试](../agent-app/src/test/java/cn/bugstack/application/completion/ComplexSourceDocxCompletedExampleTest.java)：
 
 ```bash
 /Users/luojiang/maven/apache-maven-3.6.3/bin/mvn -q \

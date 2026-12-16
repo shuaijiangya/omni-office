@@ -17,7 +17,9 @@ scripts/run-agentscope-report.sh \
   agentscope-report/templates/regression.json \
   agentscope-report/templates/brief-style.json \
   "target/report-$(date +%Y%m%d-%H%M%S)" \
-  --surefire agent-framework/target/surefire-reports target/surefire-reports
+  --surefire agent-framework/target/surefire-reports target/surefire-reports \
+    agent-app/target/surefire-reports service-app/target/surefire-reports \
+    agentscope-report/target/surefire-reports report-studio/target/surefire-reports
 ```
 
 脚本显示 Maven 实际使用的 JDK，执行 `-pl agentscope-report -am -DskipTests package dependency:build-classpath`，然后启动 [ReportAgent](../agentscope-report/src/main/java/cn/bugstack/agentscope/ReportAgent.java)。输入目录要来自同一次测试。生成过程不会重跑测试。建议在独立副本中先执行 `clean test`，避免混入旧 XML 或删除仍需保留的 target 文件。测试失败时仍能依据已经产生的结果报告问题。未生成 XML 的模块不会被自动发现，报告范围以选定目录为准。
@@ -53,7 +55,7 @@ scripts/run-agentscope-report.sh target/usage-template.json \
 
 ## 调用和校验边界
 
-[AgentBase 工作流](../agentscope-report/src/main/java/cn/bugstack/agentscope/ReportAgent.java) 每次调用建立独立的 Toolkit，顺序执行[四步工具调用](../agentscope-report/src/main/java/cn/bugstack/agentscope/ReportTools.java)。报告中的数字由程序计算，叙述由内容模板决定，整个流程不调用大模型。Omni Office 使用 networknt 1.x。这里用 AgentScope 的 `AgentTool.callAsync` 调用已注册的无参工具，避免加载依赖 networknt 2.x 的模型参数校验器。
+[AgentBase 工作流](../agentscope-report/src/main/java/cn/bugstack/agentscope/ReportAgent.java) 每次调用建立独立的 Toolkit，顺序执行[四步工具调用](../agentscope-report/src/main/java/cn/bugstack/agentscope/ReportTools.java)。报告中的数字由程序计算，叙述由内容模板决定，整个流程不调用大模型。批量流程直接调用已注册的无参工具，文件路径由调用方提供。
 
 1. `audit_test_results` 按[用例明细](../agentscope-report/src/main/java/cn/bugstack/agentscope/SurefireEvidence.java)复算每个套件的 tests、failures、errors 和 skipped。发现空目录、重复套件、未知或冲突的用例状态、汇总不符、DOCTYPE 时停止。全跳过时通过率显示为“不适用”。跳过原因按记录的消息归类。普通业务走 `read_business_data`。
 2. `assemble_templates` 调用底座的 [TemplateDocumentAssembler.assembleStyled](../src/main/java/cn/bugstack/application/template/TemplateDocumentAssembler.java)。[内容模板](../agentscope-report/templates/regression.json) 使用 DocumentTemplateSpec、JSON Schema、占位符、条件和循环。[样式模板](../agentscope-report/templates/brief-style.json) 使用工作台的 rules 和 regions 快照，通过 WordFormatConfig 校验后绑定到 WORD_NATIVE 样板。正文不得另设字体颜色、样式名或局部样式以覆盖快照。样式文件缺失、规则无效或全部禁用时停止。原有 assemble 接口保持兼容。

@@ -5,7 +5,7 @@
 应用在 [report-studio](report-studio)，启动类为 [StudioApplication.java](report-studio/src/main/java/cn/bugstack/studio/StudioApplication.java)。工作台由 AgentScope 主编规划并调用 Omni Office 工具，按内容模板和样式模板生成或修订 Word。独立审查发现问题后，由修复 Agent 定点改写并重新送审。[查看调用链和归档条件](docs/word-report-agent.md#如何跟读一次生成)。
 
 1. 准备 JDK 17 以上版本，推荐 JDK 21。按 [Aspose 依赖脚本](scripts/bootstrap-aspose.sh) 的要求将两个 JAR 放到 `lib/`。
-2. 在 IntelliJ IDEA 中打开根目录的 [pom.xml](pom.xml)，将项目和 Maven 的 JDK 设为 21，在 Maven 窗口点 **Reload All Maven Projects**。默认导入四个模块，无需选择 profile。
+2. 在 IntelliJ IDEA 中打开根目录的 [pom.xml](pom.xml)，将项目和 Maven 的 JDK 设为 21，在 Maven 窗口点 **Reload All Maven Projects**。默认导入六个模块，无需选择 profile。
 3. 选中运行配置 **Report Studio**，或运行 `StudioApplication.main`。打开 [http://127.0.0.1:18149/](http://127.0.0.1:18149/)。
 
 也可设置 `JAVA_HOME` 后在根目录运行 `scripts/run-report-studio.sh`。手动构建与运行使用以下命令。
@@ -19,11 +19,11 @@ java -jar report-studio/target/report-studio.jar
 
 ## 文档生成与报告编排
 
-Omni Office 是一个面向 Java 应用的 Office 文档生成与报告编排项目。项目在 Aspose Words、Aspose Diagram 之上提供了更稳定的领域模型、Builder API 和报告模块机制，使业务代码不需要直接操作 Word 游标、段落节点或底层 OOXML。
+单独接入文件生成能力时，只依赖 [office-app](office-app/pom.xml) 产出的 `omni_office`。它接收结构化文档、双模板 Word 请求或 Visio 图描述，负责文件渲染、回读和结果校验。独立测试可执行 `mvn -pl office-app test`。
 
-当前项目同时支持三类入口：现有强类型 `export` 业务报告、内部 AI 生成，以及面向外部模型的
-Function Calling/MCP 服务。三类入口最终都收敛到受校验的报告语义模型和统一导出链路，输出
-DOCX、PDF 或单文件 HTML；新增能力不会替换或隐式回退到现有 export 业务模板。
+[agent-app](agent-app) 负责提示词、模型调用、资料检索、生成计划、写作、审查、修复与版本归档。[agentscope-report](agentscope-report) 提供 AgentScope 运行时。[report-studio](report-studio) 为 Spring Boot 工作台，[service-app](service-app) 为独立的 HTTP 和 MCP 接入服务。工作台只需启动 report-studio。
+
+[模块依赖、Word 和 Visio 输入输出及调用示例](docs/document-engine-contracts.md)
 
 > 快速了解当前项目已经实现的功能、适用场景和可运行代码，请查看
 > **[功能总览与针对性示例](docs/project-capabilities-and-examples.md)**。
@@ -94,7 +94,7 @@ DocumentSpec、DiagramSpec、工件目录和统一 export 的校验。
 
 | 技术 | 版本/用途 |
 | --- | --- |
-| Java | 完整构建要求 JDK 17 以上，推荐 JDK 21。Office 和 agent-framework 保留 `--release 11` |
+| Java | 完整构建要求 JDK 17 以上，推荐 JDK 21。office-app、agent-app、agent-framework 和 service-app 保留 `--release 11` |
 | Maven | 项目构建、依赖描述和测试执行 |
 | Aspose Words for Java | DOCX 创建、Word 域、目录、页眉页脚、分节和 PDF 转换 |
 | Aspose Diagram for Java | VSDX 图形生成与编辑 |
@@ -110,17 +110,19 @@ DocumentSpec、DiagramSpec、工件目录和统一 export 的校验。
 
 ```text
 omni_office/
-├── pom.xml                 # Maven 父工程，默认导入以下四个模块
+├── pom.xml                 # Maven 父工程，默认导入以下六个模块
 ├── report-studio/          # Spring Boot 工作台
 │   ├── src/main/java/cn/bugstack/studio/StudioApplication.java
 │   └── src/main/resources/ # application.properties、页面和内置 Word 模板
-├── agentscope-report/      # AgentScope 工作流与双模板生成
+├── agentscope-report/      # AgentScope 运行时适配与批量生成
+├── agent-app/              # 模型、工具、任务、审查、工作区与模板库
+├── service-app/            # 独立 HTTP/MCP 服务与任务队列
 ├── agent-framework/        # 工具调用、权限与执行记录
 ├── office-app/             # 文档引擎模块，使用下方的根目录 src
 └── src/                    # 文档引擎源码、资源和测试
 
 src/main/java/cn/bugstack
-├── application             # DocumentSpec、模板、AI、外部工具、HTTP 与治理应用层
+├── application             # 文件生成、模板处理、图工件、文档结构读写和校验
 ├── protocol                # 对外 DocumentSpec/DiagramSpec 协议对象
 ├── export
 │   ├── api                 # 导出请求、结果、格式和异常
@@ -140,9 +142,11 @@ src/main/resources
 ├── document-spec/1.0       # Schema、能力清单和示例
 ├── diagram-spec/1.0        # 图协议 Schema、能力清单和示例
 ├── document-template/1.0   # 模板协议、示例模板和示例数据
-├── internal-ai/1.0         # AI 能力清单和 Ollama 演示模板
-├── external-tools/1.0      # Function Calling/MCP 工具能力清单
-└── omni-service/1.0        # HTTP 服务能力清单
+└── word-styles/1.0         # 内置样式配置
+
+agent-app/src/main/resources/internal-ai/1.0       # 模型示例和能力清单
+service-app/src/main/resources/external-tools/1.0  # 外部工具能力清单
+service-app/src/main/resources/omni-service/1.0    # HTTP 服务能力清单
 ```
 
 ## 设计思路
@@ -529,7 +533,7 @@ AI 可以生成内联 DiagramSpec。模型输出必须依次通过 JSON 解析�
 安全校验；默认最多校正两次。能力清单位于：
 
 ```text
-src/main/resources/internal-ai/1.0/capabilities.json
+agent-app/src/main/resources/internal-ai/1.0/capabilities.json
 ```
 
 ### 使用本地 Ollama 生成演示文档
@@ -551,11 +555,11 @@ ollama run qwen3.5:2b
 编译并生成 Word 与 HTML 演示文档：
 
 ```bash
-mvn -q -pl office-app -am -DskipTests package \
-  dependency:build-classpath -Dmdep.outputFile="$PWD/target/runtime-classpath.txt"
+mvn -q -pl agent-app -am -DskipTests package \
+  dependency:build-classpath -Dmdep.outputFile=target/runtime-classpath.txt
 
-read -r OMNI_OFFICE_CP < target/runtime-classpath.txt
-java -cp "target/classes:$OMNI_OFFICE_CP" \
+OMNI_OFFICE_CP="$(cat agent-app/target/runtime-classpath.txt)"
+java -cp "agent-app/target/classes:$OMNI_OFFICE_CP:lib/*" \
   cn.bugstack.application.ai.ollama.OllamaAiDocumentExample \
   qwen3.5:2b \
   target/ai-demo/omni-office-m6-m10-report.docx \
@@ -567,13 +571,13 @@ DocumentSpec 映射和安全校验，再由统一 export 生成两个格式。�
 到 Git。
 
 如果需要**不提供模板或业务 JSON，只输入一段文字并真实调用 Ollama**，运行
-[`OllamaFreeformReportExampleTest`](src/test/java/cn/bugstack/application/ai/OllamaFreeformReportExampleTest.java)：
+[`OllamaFreeformReportExampleTest`](agent-app/src/test/java/cn/bugstack/application/ai/OllamaFreeformReportExampleTest.java)：
 
 ```bash
 JAVA_HOME=/Library/Java/JavaVirtualMachines/jdk-11.0.17.jdk/Contents/Home \
   /Users/luojiang/maven/apache-maven-3.6.3/bin/mvn \
   -Dmaven.repo.local=/Users/luojiang/maven/repository \
-  -pl office-app -am -Dtest=OllamaFreeformReportExampleTest \
+  -pl agent-app -am -Dsurefire.failIfNoSpecifiedTests=false -Dtest=OllamaFreeformReportExampleTest \
   -Domni.ai.ollama.integration=true test
 ```
 
@@ -636,7 +640,7 @@ MCP Host 可将 `command` 配置为上述脚本，并将受控工件根目录作
 文件路径。每个工件包含媒体类型、字节数和 SHA-256。协议能力清单位于：
 
 ```text
-src/main/resources/external-tools/1.0/capabilities.json
+service-app/src/main/resources/external-tools/1.0/capabilities.json
 ```
 
 MCP 生命周期、工具结果和二进制资源格式分别遵循官方
@@ -701,7 +705,7 @@ Word 样式模板库支持浏览器直接访问 `/word-style-templates`，所有
 
 数据库由环境变量 `OMNI_WORD_DB_TYPE` 选择，重启服务后生效。SQLite 取值为 `sqlite`。PostgreSQL 取值为 `postgres`，另需设置 `OMNI_WORD_DB_URL`（JDBC 地址），以及连接需要的 `OMNI_WORD_DB_USERNAME` 和 `OMNI_WORD_DB_PASSWORD`。数据库需已创建，连接用户应有创建工作台表及读写记录的权限。生成任务与 Webhook 的原有连接配置为 `OMNI_OFFICE_DATABASE_*`。
 
-**迁移已有工作台到另一种数据库**。停止相关实例的写入，为每个租户运行一次以下命令。目标租户须为空，复制失败时事务回滚。迁移保留原件、版本文件和来源数据库。示例假设已有包含运行依赖的 `target/runtime-classpath.txt`（可由 Maven 的 `package dependency:build-classpath -Dmdep.outputFile="$PWD/target/runtime-classpath.txt"` 生成）。
+**迁移已有工作台到另一种数据库**。停止相关实例的写入，为每个租户运行一次以下命令。目标租户须为空，复制失败时事务回滚。迁移保留原件、版本文件和来源数据库。示例假设已有包含运行依赖的 `target/runtime-classpath.txt`（可由 Maven 的 `package dependency:build-classpath -Dmdep.outputFile=target/runtime-classpath.txt` 生成）。
 
 ```sh
 export OMNI_WORD_SOURCE_TYPE=sqlite
@@ -709,7 +713,7 @@ export OMNI_WORD_TARGET_TYPE=postgres
 export OMNI_WORD_TARGET_URL=jdbc:postgresql://localhost:5432/omni_office
 export OMNI_WORD_TARGET_USERNAME=omni_office
 # 按部署环境设置 OMNI_WORD_TARGET_PASSWORD
-java -cp "target/classes:$(cat target/runtime-classpath.txt):lib/*" \
+java -cp "agent-app/target/classes:$(cat agent-app/target/runtime-classpath.txt):lib/*" \
   cn.bugstack.application.template.WordWorkspaceCopy "$OMNI_OFFICE_DATA_ROOT/tenants/public"
 ```
 

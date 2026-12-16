@@ -34,6 +34,28 @@ import java.util.Map;
  */
 public final class SourceDocxStructureExtractor {
 
+    /** 创建不保存调用方文档的结构读取器。 */
+    public SourceDocxStructureExtractor() {}
+
+    /**
+     * 将经格式校验的文件另存为 DOCX，避免调用方依赖渲染库对象。
+     * @param source 原始 Word 文件
+     * @param output 目标 DOCX 路径
+     * @throws IllegalArgumentException 缺失路径或输出会覆盖源文件
+     * @throws IOException 格式转换失败
+     */
+    public void convertToDocx(Path source, Path output) throws IOException {
+        if (source == null || output == null || source.toAbsolutePath().normalize().equals(output.toAbsolutePath().normalize())) {
+            throw new IllegalArgumentException("请指定源文件及不同的输出路径");
+        }
+        Document document = openValidated(source);
+        try {
+            document.save(output.toString(), com.aspose.words.SaveFormat.DOCX);
+        } catch (Exception failure) {
+            throw new IOException("无法转换为 DOCX", failure);
+        }
+    }
+
     private static final long MAX_SOURCE_BYTES = 100L * 1024L * 1024L;
     private static final byte[] COMPOUND_FILE_SIGNATURE = {
             (byte) 0xD0, (byte) 0xCF, 0x11, (byte) 0xE0,
@@ -110,7 +132,12 @@ public final class SourceDocxStructureExtractor {
         }
     }
 
-    /** Load a Word upload only after checking its extension, container, and package policy. */
+    /**
+     * 校验文件类型与包结构后加载文档，限制外部资源读取。
+     * @param source 源 Word 文件
+     * @return 通过校验的内存文档
+     * @throws IllegalArgumentException 文件无效、格式不支持或超过限制
+     */
     public Document openValidated(Path source) {
         validateSource(source);
         if (isLegacyDoc(source)) validateLegacyDoc(source);

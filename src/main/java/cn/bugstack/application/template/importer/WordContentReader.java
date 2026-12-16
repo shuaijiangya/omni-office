@@ -30,6 +30,7 @@ import java.util.zip.ZipFile;
 
 /** Read Word's logical table grid directly: gridSpan and vMerge are independent of display widths. */
 public final class WordContentReader {
+    /** 用于判断旧预览是否需要重新分页的算法版本。 */
     public static final int PAGINATION_VERSION = 3;
     private static final JsonNodeFactory JSON = JsonNodeFactory.instance;
     static final FontSettings LAYOUT_FONTS = layoutFonts();
@@ -134,12 +135,29 @@ public final class WordContentReader {
         return reader.layoutDocument;
     }
 
+    /**
+     * 读取 Word 章节、段落、表格和分页位置。
+     * @param source 已上传的 Word 文件
+     * @param template 写入结构数据的目标对象
+     * @throws IllegalArgumentException 文件或目标对象缺失
+     * @throws Exception 文件无法解析或分页
+     */
     public static void read(Path source, ObjectNode template) throws Exception {
         read(source, template, Document::updatePageLayout);
     }
 
-    /** Render and measure the same in-memory layout, including continued table cells. */
+    /**
+     * 在同一份布局上渲染 PDF 并记录正文位置，包括跨页表格。
+     * @param word 源 Word 文件
+     * @param pdf 与源文件不同的 PDF 输出路径
+     * @return 总页数和锚点对应的页码
+     * @throws IllegalArgumentException 文件路径缺失或会覆盖源文件
+     * @throws Exception 文件读取或渲染失败
+     */
     public static ObjectNode renderPreview(Path word, Path pdf) throws Exception {
+        if (word == null || pdf == null || word.toAbsolutePath().normalize().equals(pdf.toAbsolutePath().normalize())) {
+            throw new IllegalArgumentException("请提供不同的 Word 来源和 PDF 输出路径");
+        }
         Document doc=new SourceDocxStructureExtractor().openValidated(word);
         doc.setFontSettings(LAYOUT_FONTS);
         doc.updateListLabels();
@@ -162,6 +180,9 @@ public final class WordContentReader {
     }
 
     static void read(Path source, ObjectNode template, Paginate paginate) throws Exception {
+        if (source == null || template == null || paginate == null) {
+            throw new IllegalArgumentException("缺少 Word 文件、模板对象或分页器");
+        }
         Document doc = new SourceDocxStructureExtractor().openValidated(source);
         // Pagination updates the in-memory built-in Pages property. Capture the upload's value first.
         var properties = doc.getBuiltInDocumentProperties();

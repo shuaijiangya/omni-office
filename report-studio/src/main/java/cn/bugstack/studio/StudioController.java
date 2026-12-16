@@ -1,7 +1,7 @@
 package cn.bugstack.studio;
 
 import cn.bugstack.application.reportagent.AgentRoutes;
-import cn.bugstack.application.reportagent.AgentWord;
+import cn.bugstack.application.word.WordDocuments;
 import cn.bugstack.application.document.DocumentGenerationApplication;
 import cn.bugstack.application.template.WordStyleSampleReport;
 import cn.bugstack.export.api.ReportOutputFormat;
@@ -38,8 +38,19 @@ public class StudioController {
 
     private final DocumentGenerationApplication documents;
 
+    /**
+     * 验证工作区依赖后安装随应用分发的内容模板。
+     * @param space 已装配的工作区服务
+     * @param mapper 请求与响应的 JSON 转换器
+     * @param root 模板和预览的工作目录
+     * @throws Exception 工作区配置缺失或模板安装失败
+     */
     public StudioController(StudioApplication.Workspace space,ObjectMapper mapper,
                             @Value("${studio.root}") java.nio.file.Path root)throws Exception{
+        if (space == null || space.reports() == null || space.templates() == null || space.styles() == null
+                || space.models() == null || mapper == null || root == null) {
+            throw new IllegalArgumentException("工作区、模板库、模型设置或请求解析器缺失");
+        }
         this.documents=new DocumentGenerationApplication(root.resolve("style-preview"));
         this.space=space;
         this.mapper=mapper;
@@ -229,7 +240,7 @@ public class StudioController {
         if(layout.getStyleTemplateBaseId()!=null)
             layout.setResolvedStyleTemplate(space.styles().openBase(layout.getStyleTemplateBaseId()));
         var word=documents.exportToBytes(WordStyleSampleReport.create(layout),ReportOutputFormat.DOCX);
-        return request.getRequestURI().endsWith(".pdf") ? file(AgentWord.pdf(word),true,"样式预览.pdf")
+        return request.getRequestURI().endsWith(".pdf") ? file(WordDocuments.pdf(word),true,"样式预览.pdf")
                 : file(word,false,"样式示例.docx");
     }
 

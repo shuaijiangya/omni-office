@@ -14,7 +14,7 @@
 | 开始逐章生成 | `POST R/generation/start`，循环 `POST R/generation/next` | [生成按钮][generate-ui] 先保存待提交的改动。[AgentReports.advance][advance] 校验章节材料并创建进度记录。[startChapterLoop][loop] 驱动下一批，[ReviewDraft.compose][compose] 按选材和写作要求分组，校验结果后按章节顺序组装正文、题注、表格及模板指定的图。全部完成时返回 `status=draft` 和 `blocks`。 |
 | 人工修订草稿 | `PUT R` | [savePending][save-ui] 仅提交变动字段。改正文或单元格时，`blocks` 字段携带编辑后的完整数组；[AgentReports.save][save] 校验后保存。若改动的是生成要求、选材或章节，已有草稿会标记 `needsGeneration`。 |
 | 用指令修订 | `POST R/instructions`，再发 `POST R/instructions/apply` 或 `…/discard` | [ReportInstruction.propose][instruction] 依据 `target=plan/document` 和可选章节 `scope` 提议变更。有改动的建议保存在 `pendingInstruction`，用户采用后才应用。单纯的问答直接记入对话。 |
-| 确认定稿 | `POST R/confirm` | [AgentReports.confirm][confirm] 检查待处理指令、生成进度和草稿有效性。[AgentWord.export][word] 读取所选样式模板，写入正文和表格，更新字段与页布局，生成 DOCX。随后保存版本号、文件名和 SHA-256，状态变为 `confirmed`。 |
+| 确认定稿 | `POST R/confirm` | [AgentReports.confirm][confirm] 检查待处理指令、生成进度和草稿有效性。[WordDocuments.export][word] 读取所选样式模板，写入正文和表格，更新字段与页布局，生成 DOCX。随后保存版本号、文件名和 SHA-256，状态变为 `confirmed`。 |
 | 下载或查看历史版本 | `POST R/export`，或 `GET R/versions/{revision}/document.docx` | [AgentReports.export][export] 读取定稿文件、核验摘要并返回字节。历史版本用定稿时的修订号；同路径的 `document.pdf` 从该版 Word 转为 PDF。草稿分页预览另用 `GET R/preview.pdf`。 |
 
 ## 哪些步骤使用模型
@@ -42,31 +42,31 @@
 JAVA_HOME=/Library/Java/JavaVirtualMachines/jdk-11.0.17.jdk/Contents/Home \
   /Users/luojiang/maven/apache-maven-3.6.3/bin/mvn \
   -Dmaven.repo.local=/Users/luojiang/maven/repository \
-  '-Dtest=ImportedReportPlanTest#bindsRecognizedHeadingsAndKeepsDecisionsAcrossReloadAndTemplateChanges' test
+  -pl agent-app -am -Dsurefire.failIfNoSpecifiedTests=false '-Dtest=ImportedReportPlanTest#bindsRecognizedHeadingsAndKeepsDecisionsAcrossReloadAndTemplateChanges' test
 ```
 
-[example]: ../src/test/java/cn/bugstack/application/reportagent/ImportedReportPlanTest.java#L33
-[http]: ../src/main/java/cn/bugstack/application/external/http/McpHttpServer.java#L1390
-[wiring]: ../src/main/java/cn/bugstack/application/external/ExternalDocumentToolApplication.java#L168
-[storage]: ../src/main/java/cn/bugstack/application/template/WordWorkspaceStores.java#L28
-[routes]: ../src/main/java/cn/bugstack/application/reportagent/AgentRoutes.java#L25
-[parse]: ../src/main/java/cn/bugstack/application/reportagent/AgentMaterials.java#L19
-[upload]: ../src/main/java/cn/bugstack/application/reportagent/AgentReports.java#L47
-[create]: ../src/main/java/cn/bugstack/application/reportagent/AgentReports.java#L222
-[save]: ../src/main/java/cn/bugstack/application/reportagent/AgentReports.java#L320
-[advance]: ../src/main/java/cn/bugstack/application/reportagent/AgentReports.java#L423
-[confirm]: ../src/main/java/cn/bugstack/application/reportagent/AgentReports.java#L498
-[export]: ../src/main/java/cn/bugstack/application/reportagent/AgentReports.java#L521
-[outline]: ../src/main/java/cn/bugstack/application/reportagent/ReviewTemplate.java#L34
-[compose]: ../src/main/java/cn/bugstack/application/reportagent/ReviewDraft.java#L34
-[instruction]: ../src/main/java/cn/bugstack/application/reportagent/ReportInstruction.java#L28
-[editorial]: ../src/main/java/cn/bugstack/application/reportagent/AgentEditorial.java#L23
-[fixture]: ../src/main/java/cn/bugstack/application/reportagent/ReviewFixture.java
-[coverage]: ../src/main/java/cn/bugstack/application/reportagent/ReaderExercise.java#L196
-[word]: ../src/main/java/cn/bugstack/application/reportagent/AgentWord.java#L246
-[create-ui]: ../src/main/resources/report-agent/app.js#L389
-[save-ui]: ../src/main/resources/report-agent/app.js#L312
-[generate-ui]: ../src/main/resources/report-agent/app.js#L569
-[template-ui]: ../src/main/resources/report-agent/template-plan.js#L191
-[style-ui]: ../src/main/resources/report-agent/template-plan.js#L73
-[loop]: ../src/main/resources/report-agent/workflow.js#L268
+[example]: ../agent-app/src/test/java/cn/bugstack/application/reportagent/ImportedReportPlanTest.java#L33
+[http]: ../service-app/src/main/java/cn/bugstack/application/external/http/McpHttpServer.java
+[wiring]: ../service-app/src/main/java/cn/bugstack/application/external/ExternalDocumentToolApplication.java#L168
+[storage]: ../agent-app/src/main/java/cn/bugstack/application/template/WordWorkspaceStores.java#L28
+[routes]: ../agent-app/src/main/java/cn/bugstack/application/reportagent/AgentRoutes.java
+[parse]: ../agent-app/src/main/java/cn/bugstack/application/reportagent/AgentMaterials.java#L19
+[upload]: ../agent-app/src/main/java/cn/bugstack/application/reportagent/AgentReports.java#L137
+[create]: ../agent-app/src/main/java/cn/bugstack/application/reportagent/AgentReports.java#L428
+[save]: ../agent-app/src/main/java/cn/bugstack/application/reportagent/AgentReports.java#L561
+[advance]: ../agent-app/src/main/java/cn/bugstack/application/reportagent/AgentReports.java#L681
+[confirm]: ../agent-app/src/main/java/cn/bugstack/application/reportagent/AgentReports.java#L782
+[export]: ../agent-app/src/main/java/cn/bugstack/application/reportagent/AgentReports.java#L813
+[outline]: ../agent-app/src/main/java/cn/bugstack/application/reportagent/ReviewTemplate.java#L34
+[compose]: ../agent-app/src/main/java/cn/bugstack/application/reportagent/ReviewDraft.java#L34
+[instruction]: ../agent-app/src/main/java/cn/bugstack/application/reportagent/ReportInstruction.java#L28
+[editorial]: ../agent-app/src/main/java/cn/bugstack/application/reportagent/AgentEditorial.java#L23
+[fixture]: ../agent-app/src/main/java/cn/bugstack/application/reportagent/ReviewFixture.java
+[coverage]: ../agent-app/src/main/java/cn/bugstack/application/reportagent/ReaderExercise.java#L196
+[word]: ../src/main/java/cn/bugstack/application/word/WordDocuments.java
+[create-ui]: ../service-app/src/main/resources/report-agent/app.js#L389
+[save-ui]: ../service-app/src/main/resources/report-agent/app.js#L312
+[generate-ui]: ../service-app/src/main/resources/report-agent/app.js#L569
+[template-ui]: ../service-app/src/main/resources/report-agent/template-plan.js#L191
+[style-ui]: ../service-app/src/main/resources/report-agent/template-plan.js#L73
+[loop]: ../service-app/src/main/resources/report-agent/workflow.js#L268

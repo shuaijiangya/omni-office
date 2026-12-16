@@ -24,16 +24,16 @@ scripts/run-report-studio.sh
 ### 模板和成品校验
 
 1. [内容与样式](../src/main/java/cn/bugstack/application/template/importer/NativeTemplateDraft.java) 从文档库取得章节、段落、样表和原生样式。应用库中的排版修订，冻结 DOCX 与 SHA-256。标题、封面、图片和嵌入对象保持原样。新段落继承当前节样式，缺少样段时使用原稿正文或默认样式。无样表的新表采用文档网格表或默认表样式。
-2. [章节撰写](../src/main/java/cn/bugstack/application/reportagent/TemplateChapters.java) 将模型输出限制在文本和单元格，校验块类型、表头、行列与原行号。漏表、错列、空数据行和残留占位符会触发本章重试。复杂域、纵向合并和嵌套表按受保护内容处理，检查结果提示复核原文。
-3. [逐项核对](../src/main/java/cn/bugstack/application/reportagent/TemplateCoverage.java) 在新稿生成后把提示词分句，要求模型逐项定位引文或列出缺项。程序验证引用是否能在指定段落或单元格逐字找到。超过 80 条或核对输入超过 6 万字符时提示分章复核。引文确实存在只说明可以追溯，业务判断仍需复核。
-4. [成品检查](../src/main/java/cn/bugstack/application/reportagent/WordDeliveryCheck.java) 在保存新版本前回读 DOCX 正文顺序、段落和表格，检查原生样式与其他包部件，实际渲染 PDF，记录分页、跨页表格及嵌入对象。导出或回读失败不会覆盖旧版本。图表中的业务含义和视觉遮挡仍需通过分页预览检查。
+2. [章节撰写](../agent-app/src/main/java/cn/bugstack/application/reportagent/TemplateChapters.java) 将模型输出限制在文本和单元格，校验块类型、表头、行列与原行号。漏表、错列、空数据行和残留占位符会触发本章重试。复杂域、纵向合并和嵌套表按受保护内容处理，检查结果提示复核原文。
+3. [逐项核对](../agent-app/src/main/java/cn/bugstack/application/reportagent/TemplateCoverage.java) 在新稿生成后把提示词分句，要求模型逐项定位引文或列出缺项。程序验证引用是否能在指定段落或单元格逐字找到。超过 80 条或核对输入超过 6 万字符时提示分章复核。引文确实存在只说明可以追溯，业务判断仍需复核。
+4. [成品检查](../src/main/java/cn/bugstack/application/word/WordDeliveryCheck.java) 在保存新版本前回读 DOCX 正文顺序、段落和表格，检查原生样式与其他包部件，实际渲染 PDF，记录分页、跨页表格及嵌入对象。导出或回读失败不会覆盖旧版本。图表中的业务含义和视觉遮挡仍需通过分页预览检查。
 5. 通过右侧「核对」定位引文和单元格。点击「带入修订」把缺项加入助手输入框，核实范围后手动发送。保存修订后可以对照初稿的引文位置和原文，查看哪些证据已经变化。此操作不会重新运行模型评审。
 
 ### 用接口创建模板稿
 
 调用 `POST /v1/word-content-templates/import?fileName=...` 上传 DOCX，或从 `GET /v1/word-content-templates` 选取 `templateId`。调用 `GET /v1/report-agent/authoring/templates/{templateId}/outline` 获取标题和稳定的章节 ID。用 `POST /v1/report-agent/authoring` 创建对话。每次新操作分配新的 `clientTurnId`，重试同一个请求时使用相同值。
 
-可先用相同的输入请求 `POST /v1/report-agent/authoring/preflight`，省略 `clientTurnId`，明确指定 `templateMode` 为 `generate` 或 `edit`。这个[本地检查](../src/main/java/cn/bugstack/application/reportagent/ReportPreflight.java)复用创建流程的模板识别、样式解析、章节范围和资料摘录规则。返回的 `ready` 表示输入符合提交条件，模型配置需要单独检查。提交时带回 `templateRevision`，同时带回 `styleTemplateRevision`，包括数值为 0 的版本。遇到 HTTP 409 时应重新获取模板并核对输入。
+可先用相同的输入请求 `POST /v1/report-agent/authoring/preflight`，省略 `clientTurnId`，明确指定 `templateMode` 为 `generate` 或 `edit`。这个[本地检查](../agent-app/src/main/java/cn/bugstack/application/reportagent/ReportPreflight.java)复用创建流程的模板识别、样式解析、章节范围和资料摘录规则。返回的 `ready` 表示输入符合提交条件，模型配置需要单独检查。提交时带回 `templateRevision`，同时带回 `styleTemplateRevision`，包括数值为 0 的版本。遇到 HTTP 409 时应重新获取模板并核对输入。
 
 ```json
 {
@@ -72,23 +72,25 @@ scripts/run-report-studio.sh
 
 ## 工程与运行
 
-从[根工程](../pom.xml)使用 JDK 17 以上版本构建，推荐 JDK 21。四个模块随 Maven 一起导入。
+从[根工程](../pom.xml)使用 JDK 17 以上版本构建，推荐 JDK 21。六个模块随 Maven 一起导入。[查看文件输入输出和模块边界](document-engine-contracts.md)。
 
 | 模块 | 职责 |
 | --- | --- |
 | [report-studio](../report-studio) | Spring Boot 启动入口、工作台页面、模型配置和 HTTP 接口 |
-| [agentscope-report](../agentscope-report) | AgentScope 编排、Word 生成与修订、双模板批量生成 |
-| [office-app](../office-app/pom.xml) | 复用根目录 [src](../src) 中的模板、文档处理、存储与导出能力 |
+| [agentscope-report](../agentscope-report) | AgentScope SDK 适配、工具调度和双模板批量生成 |
+| [office-app](../office-app/pom.xml) | 使用根目录 [src](../src) 中的模板解析、文件生成、回读与校验能力 |
+| [agent-app](../agent-app) | 模型客户端、报告计划、工具定义、正文生成、独立审查与修复、工作区存储 |
+| [service-app](../service-app) | 独立的 HTTP 和 MCP 接入、队列、审计与外部服务适配 |
 | [agent-framework](../agent-framework) | 智能体任务调度和执行记录 |
 
 [工作台运行方式与模型设置](report-studio.md#运行)
 
 ## 如何跟读一次生成
 
-1. [SrsAuthoring](../src/main/java/cn/bugstack/application/reportagent/SrsAuthoring.java) 按请求编号去重，冻结内容模板 DOCX、样式规则、参考资料节选和模型设置。新建工作台任务必须同时指定内容模板和样式模板。内容或样式版本在预检后变动会拒绝提交。
+1. [SrsAuthoring](../agent-app/src/main/java/cn/bugstack/application/reportagent/SrsAuthoring.java) 按请求编号去重，冻结内容模板 DOCX、样式规则、参考资料节选和模型设置。新建工作台任务必须同时指定内容模板和样式模板。内容或样式版本在预检后变动会拒绝提交。
 2. [OfficeReAct](../agentscope-report/src/main/java/cn/bugstack/agentscope/OfficeReAct.java) 为本轮角色新建 AgentScope ReActAgent 和 Toolkit。主编列出任务，依据工具返回结果选择下一次调用、章节和写作要求。模型只能从本次授权的工具中选择。每个调用的参数都经过 JSON Schema 校验。
-3. [ReportMission](../src/main/java/cn/bugstack/application/reportagent/ReportMission.java) 把 Omni Office 的模板检查、章节读取、资料搜索、填表、撰写、局部修改、比对、排版和候选稿导出注册为工具。主编可先写后面的章节，底座按模板顺序合并，保留标题和普通表头。局部修改由 [WordIntent](../src/main/java/cn/bugstack/application/reportagent/WordIntent.java) 限定范围，指定的参考章节只读。
-4. [IndependentReview](../src/main/java/cn/bugstack/application/reportagent/IndependentReview.java) 为本批可修改的段落和单元格编号。审查 Agent 可读稿、查资料和提交审查结果，没有修改权限。审查员通过编号选择有问题的现稿和依据，服务器从快照定位原文，保存原因与建议。对于删除操作，审查员单独核对删除范围。修复 Agent 只能改本轮标记的位置。每次修复后重新渲染、回读并创建新的审查 Agent。最多修复两轮，仍有问题则保留原稿和失败记录。
+3. [ReportMission](../agent-app/src/main/java/cn/bugstack/application/reportagent/ReportMission.java) 在 Agent 侧注册模板检查、章节读取、资料搜索、填表、撰写、局部修改、比对和候选稿导出工具。文件渲染与回读由 [WordExportService](../src/main/java/cn/bugstack/application/word/WordExportService.java) 完成。主编可先写后面的章节，Agent 按模板顺序合并，保留标题和普通表头。局部修改由 [WordIntent](../agent-app/src/main/java/cn/bugstack/application/reportagent/WordIntent.java) 限定范围，指定的参考章节只读。
+4. [IndependentReview](../agent-app/src/main/java/cn/bugstack/application/reportagent/IndependentReview.java) 为本批可修改的段落和单元格编号。审查 Agent 可读稿、查资料和提交审查结果，没有修改权限。审查员通过编号选择有问题的现稿和依据，服务器从快照定位原文，保存原因与建议。对于删除操作，审查员单独核对删除范围。修复 Agent 只能改本轮标记的位置。每次修复后重新渲染、回读并创建新的审查 Agent。最多修复两轮，仍有问题则保留原稿和失败记录。
 5. 保存前核对审查通过的候选稿摘要、冻结模板摘要和导出内容。改写已有章节需要用户确认。查看对话的 `agents`、`steps` 和 `independentReview` 可以核对计划、工具调用和修复前后文本。导出清单独立检查待确认信息、来源与排版风险。模型审查通过后仍可能存在需人工核对的项目。
 
 工作台的模板写作最长 30 分钟，工具有调用上限。取消或失败时保留已校验的章节检查点。手工编辑、版本恢复和单独发起的业务核对有各自的操作记录，只有内容摘要符合本次自动审查结果的版本才附带这份审查记录。
@@ -135,4 +137,4 @@ scripts/run-report-studio.sh
 | 正文使用无依据的结论 | 触发材料复核，部分结论用语可从内容核对定位到段落 |
 | 末段接近页底 | 最后正文之后不会多写一个空段落，表格结尾保留必要段落 |
 
-[模板生成与局部修改测试](../src/test/java/cn/bugstack/application/reportagent/TemplateAuthoringTest.java) · [AgentScope 端到端测试](../agentscope-report/src/test/java/cn/bugstack/agentscope/AuthoringRuntimeTest.java) · [框架单测](../agent-framework/src/test/java/cn/bugstack/agent/AgentEngineTest.java) · [生成与导出测试](../src/test/java/cn/bugstack/application/reportagent/WordReportAgentTest.java) · [附录 J 章节测试](../src/test/java/cn/bugstack/application/reportagent/SrsChapterTest.java) · [版本与并发测试](../src/test/java/cn/bugstack/application/reportagent/SrsAuthoringTest.java)
+[模板生成与局部修改测试](../agent-app/src/test/java/cn/bugstack/application/reportagent/TemplateAuthoringTest.java) · [AgentScope 端到端测试](../agentscope-report/src/test/java/cn/bugstack/agentscope/AuthoringRuntimeTest.java) · [框架单测](../agent-framework/src/test/java/cn/bugstack/agent/AgentEngineTest.java) · [生成与导出测试](../agent-app/src/test/java/cn/bugstack/application/reportagent/WordReportAgentTest.java) · [附录 J 章节测试](../agent-app/src/test/java/cn/bugstack/application/reportagent/SrsChapterTest.java) · [版本与并发测试](../agent-app/src/test/java/cn/bugstack/application/reportagent/SrsAuthoringTest.java)

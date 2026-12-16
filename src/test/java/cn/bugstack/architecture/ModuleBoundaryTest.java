@@ -11,9 +11,9 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.stream.Stream;
 
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.*;
 
-/** 在正式拆分 Maven 模块前锁定底层包的依赖方向。 */
+/** 独立运行文档底座测试，防止反向依赖经直接或传递依赖重新进入类路径。 */
 class ModuleBoundaryTest {
 
     private static final Path SOURCES = Path.of("src/main/java/cn/bugstack");
@@ -33,6 +33,31 @@ class ModuleBoundaryTest {
     @Test
     void exportDependsOnlyOnOfficeAmongProjectLayers() throws Exception {
         assertNoImports("export", "cn.bugstack.application.", "cn.bugstack.protocol.");
+    }
+
+    @Test
+    void documentRuntimeCanBeUsedWithoutAnyAgentOrService() {
+        ClassLoader loader = getClass().getClassLoader();
+        for (String type : List.of("cn.bugstack.agent.AgentEngine", "io.agentscope.core.ReActAgent",
+                "cn.bugstack.application.reportagent.ReportMission", "cn.bugstack.application.ai.StructuredAiClient",
+                "cn.bugstack.application.template.WordWorkspaceStore", "org.postgresql.Driver", "org.sqlite.JDBC",
+                "cn.bugstack.application.external.http.McpHttpServerMain")) {
+            assertThrows(ClassNotFoundException.class, () -> Class.forName(type, false, loader), type);
+        }
+        for (String resource : List.of("report-agent/index.html", "word-content/index.html", "word-styles/editor/index.html",
+                "db/word-recognition.sql", "omni-service/1.0/openapi.json")) {
+            assertNull(loader.getResource(resource), resource);
+        }
+    }
+
+    @Test
+    void documentServiceRejectsMissingTemplateDataBeforeReadingFiles() {
+        assertThrows(IllegalArgumentException.class, () ->
+                cn.bugstack.application.template.importer.NativeTemplateDraft.read(null));
+        assertThrows(IllegalArgumentException.class, () ->
+                cn.bugstack.application.template.importer.NativeTemplateDraft.validate(null, null));
+        assertThrows(IllegalArgumentException.class, () ->
+                cn.bugstack.application.template.importer.TemplateTypography.resolve(null));
     }
 
     private void assertNoImports(String layer, String... forbiddenPrefixes) throws IOException {

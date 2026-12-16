@@ -274,7 +274,7 @@ AiDocumentResult result = ai.generateFromTemplate(
 对于本地 `qwen3.5:2b`，优先推荐模板模式。小模型只填写受控字段，通常比自由生成完整 DocumentSpec 更稳定。
 
 本地模型示例：
-[`OllamaAiDocumentExample`](../src/main/java/cn/bugstack/application/ai/ollama/OllamaAiDocumentExample.java)
+[`OllamaAiDocumentExample`](../agent-app/src/main/java/cn/bugstack/application/ai/ollama/OllamaAiDocumentExample.java)
 
 ## 8. Function Calling 与 MCP
 
@@ -380,7 +380,7 @@ diagramBlock.setEmbedMode("EDITABLE_VISIO");
 请求提交到 `POST /v1/generation-jobs`。当任务进入 `PENDING_REVIEW` 后，必须由不同于提交人的审批人批准，
 然后使用已经冻结的 DocumentSpec 继续确定性渲染，不会再次调用模型。
 
-REST 契约：[`openapi.json`](../src/main/resources/omni-service/1.0/openapi.json)
+REST 契约：[`openapi.json`](../service-app/src/main/resources/omni-service/1.0/openapi.json)
 
 ## 11. 直接运行示例
 

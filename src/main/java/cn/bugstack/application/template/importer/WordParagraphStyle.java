@@ -15,7 +15,7 @@ public final class WordParagraphStyle {
             "specialIndent","lineSpacing","spaceBeforePt","spaceAfterPt");
 
     public static void validatePatch(JsonNode patch) {
-        if(!patch.isObject()) throw new IllegalArgumentException("样式修改应为属性对象");
+        if(patch == null || !patch.isObject()) throw new IllegalArgumentException("样式修改应为属性对象");
         var values=((com.fasterxml.jackson.databind.node.ObjectNode)patch).deepCopy();
         patch.fields().forEachRemaining(field -> {
             if(!EDITABLE.contains(field.getKey())) throw new IllegalArgumentException("无效的段落样式属性："+field.getKey());
@@ -32,7 +32,7 @@ public final class WordParagraphStyle {
             "highlight u effect bdr shd fitText vertAlign rtl cs em lang eastAsianLayout specVanish oMath rPrChange").split(" "));
 
     public static void validate(JsonNode style) {
-        if (!style.isObject()) throw new IllegalArgumentException("请选择段落样式");
+        if (style == null || !style.isObject()) throw new IllegalArgumentException("请选择段落样式");
         style.fields().forEachRemaining(field -> {
             JsonNode value=field.getValue();
             boolean valid;

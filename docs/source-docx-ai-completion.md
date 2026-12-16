@@ -42,13 +42,13 @@ Word 二进制文件，且未加密、不含宏；仅把其他文件改名为 `.
 同样支持 `.doc`，请求时使用 `Content-Type: application/msword`。
 
 真实本地模型测试见
-[`AdaptiveSourceDocxOllamaLiveTest`](../src/test/java/cn/bugstack/application/completion/AdaptiveSourceDocxOllamaLiveTest.java)：
+[`AdaptiveSourceDocxOllamaLiveTest`](../agent-app/src/test/java/cn/bugstack/application/completion/AdaptiveSourceDocxOllamaLiveTest.java)：
 
 ```bash
 JAVA_HOME=/Library/Java/JavaVirtualMachines/jdk-11.0.17.jdk/Contents/Home \
   /Users/luojiang/maven/apache-maven-3.6.3/bin/mvn \
   -Dmaven.repo.local=/Users/luojiang/maven/repository \
-  -pl office-app -am -Dtest=AdaptiveSourceDocxOllamaLiveTest -Dollama.adaptive.live=true test
+  -pl agent-app -am -Dsurefire.failIfNoSpecifiedTests=false -Dtest=AdaptiveSourceDocxOllamaLiveTest -Dollama.adaptive.live=true test
 ```
 
 示例输出在 `target/adaptive-source-ollama/completed.docx`，审核计划在同目录的
@@ -327,6 +327,6 @@ LLM 选择：
 
 回归测试位于：
 
-- [`SourceDocxCompletionApplicationTest`](../src/test/java/cn/bugstack/application/completion/SourceDocxCompletionApplicationTest.java)
-- [`SourceDocxDocumentCompletionTest`](../src/test/java/cn/bugstack/application/completion/SourceDocxDocumentCompletionTest.java)
-- [`ComplexSourceDocxCompletedExampleTest`](../src/test/java/cn/bugstack/application/completion/ComplexSourceDocxCompletedExampleTest.java)
+- [`SourceDocxCompletionApplicationTest`](../agent-app/src/test/java/cn/bugstack/application/completion/SourceDocxCompletionApplicationTest.java)
+- [`SourceDocxDocumentCompletionTest`](../service-app/src/test/java/cn/bugstack/application/completion/SourceDocxDocumentCompletionTest.java)
+- [`ComplexSourceDocxCompletedExampleTest`](../agent-app/src/test/java/cn/bugstack/application/completion/ComplexSourceDocxCompletedExampleTest.java)

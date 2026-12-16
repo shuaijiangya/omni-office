@@ -5,8 +5,8 @@ PROJECT_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 MAVEN_COMMAND="${MAVEN_BIN:-mvn}"
 
 cd "$PROJECT_ROOT"
-jq empty src/main/resources/omni-service/1.0/openapi.json
-jq empty src/main/resources/omni-service/1.0/capabilities.json
+jq empty service-app/src/main/resources/omni-service/1.0/openapi.json
+jq empty service-app/src/main/resources/omni-service/1.0/capabilities.json
 jq empty quota-config.example.json
 jq empty webhook-config.example.json
 "$MAVEN_COMMAND" -q test

@@ -14,7 +14,7 @@
 | `application/external/assessment` | 实现上游评估系统客户端与 PostgreSQL 仓储。导出适配器提交现有 `DOCUMENT_SPEC` 任务，沿用任务状态、配额、文档校验、工件存储和下载接口。 |
 | 门户 `/report/` | 首页负责选数，工作台展示进度和用户操作，右侧文档区展示方案、正文及证据。历史对话由服务端报告列表恢复。 |
 
-当前 `StructuredReportAiApplication` 在整篇调用中逐章组装文档，`factRefs` 用于校验本章事实范围。新工作流需要把这层映射写入草稿和定版记录。现有 `AI_TEMPLATE` 模式按 `DocumentTemplateSpec` 填充业务数据。首期的结构化报告使用一份版本化的内置章节写作模板。 [逐章生成实现](../src/main/java/cn/bugstack/application/ai/report/StructuredReportAiApplication.java#L88) · [现有任务执行模式](../src/main/java/cn/bugstack/application/generation/GenerationJobApplication.java#L751)
+当前 `StructuredReportAiApplication` 在整篇调用中逐章组装文档，`factRefs` 用于校验本章事实范围。新工作流需要把这层映射写入草稿和定版记录。现有 `AI_TEMPLATE` 模式按 `DocumentTemplateSpec` 填充业务数据。首期的结构化报告使用一份版本化的内置章节写作模板。 [逐章生成实现](../agent-app/src/main/java/cn/bugstack/application/ai/report/StructuredReportAiApplication.java#L88) · [现有任务执行模式](../service-app/src/main/java/cn/bugstack/application/generation/GenerationJobApplication.java#L751)
 
 ```mermaid
 flowchart LR
@@ -66,7 +66,7 @@ flowchart LR
 - **模板。** 复用现有章节模板的 `id`、`level`、`prompt`、`dataRefs`、`allowedBlocks`。在业务层配置必需的材料类型、版式和指标表图规则。首期使用受审查的内置模板。多模板上线后，按报告用途和材料覆盖排序并展示推荐依据。
 - **方案。** `planRevision` 保存模板 ID 与版本、展开后的稳定 `sectionId`、章节顺序、事实引用范围、材料缺口及 `snapshotId`。必需材料齐备才允许采用方案。文字补充记录作者和来源，材料内容纳入新快照。文件解析接入后用同一套覆盖校验。
 - **生成。** 后端把单章的事实投影到 `dataRefs` 下，沿用现有结构化 JSON 响应及单章校正重试。首期模型负责描述正文和列表。正式指标表和图由后端直接用快照中的数值组装成 `TableBlockSpec` 和 `ChartBlockSpec`。正文中的量化结论使用报告服务提供的指标引用，由服务端填入数值与单位。
-- **追溯。** 保存 `sectionId + blockId → factId[] → 来源位置`。模型返回的 JSON Pointer 先通过已有的范围校验，再解析到对应 `factId`。报告关键判断带证据标记和原生 Word 脚注，证据附录汇总结果版本及来源位置。人工编辑受影响的块时重新确认其证据绑定。引用有效性由程序校验，结论是否得到材料支持由用户审阅。 [现有章节模板字段](structured-report-ai.md) · [现有事实引用校验](../src/main/java/cn/bugstack/application/ai/report/StructuredReportAiApplication.java#L404)
+- **追溯。** 保存 `sectionId + blockId → factId[] → 来源位置`。模型返回的 JSON Pointer 先通过已有的范围校验，再解析到对应 `factId`。报告关键判断带证据标记和原生 Word 脚注，证据附录汇总结果版本及来源位置。人工编辑受影响的块时重新确认其证据绑定。引用有效性由程序校验，结论是否得到材料支持由用户审阅。 [现有章节模板字段](structured-report-ai.md) · [现有事实引用校验](../agent-app/src/main/java/cn/bugstack/application/ai/report/StructuredReportAiApplication.java#L404)
 
 ## 4. 持久化、并发与恢复
 
@@ -82,7 +82,7 @@ flowchart LR
 
 使用 PostgreSQL 保存工作流状态和 JSON 明细。创建报告、采用方案和定版使用 `Idempotency-Key`，业务变更与幂等记录在同一事务提交。更新方案或草稿时提交 `expectedRevision`，落库使用乐观并发校验。相同幂等键与相同请求返回原资源，请求内容不同或修订号过期返回 `409`。租户与主体来自现有认证上下文，读取报告、证据和工件时按资源校验权限。保留期内的正式版本及其引用快照一并保留，便于回查和重新导出。
 
-解析、写作和核验步骤写入持久化队列，由有界 Worker 领取。章节身份由报告、方案修订和章节 ID 确定。输入摘要包含章节配置和所引用事实的内容，也包含明确依赖的上游章节结果。领取时锁定任务，执行模型时释放事务，提交时核对租约令牌和当前方案修订。重启后恢复过期租约，复用输入相同的已提交章节。只有依赖变更的章节与汇总需要重新生成。 [现有 PostgreSQL 任务租约实现](../src/main/java/cn/bugstack/application/generation/PostgresGenerationJobRepository.java)
+解析、写作和核验步骤写入持久化队列，由有界 Worker 领取。章节身份由报告、方案修订和章节 ID 确定。输入摘要包含章节配置和所引用事实的内容，也包含明确依赖的上游章节结果。领取时锁定任务，执行模型时释放事务，提交时核对租约令牌和当前方案修订。重启后恢复过期租约，复用输入相同的已提交章节。只有依赖变更的章节与汇总需要重新生成。 [现有 PostgreSQL 任务租约实现](../service-app/src/main/java/cn/bugstack/application/generation/PostgresGenerationJobRepository.java)
 
 定版时校验 `DocumentSpec`、证据映射和当前草稿修订，并冻结全文。导出时先保存导出请求，再使用从导出记录 ID 派生的稳定幂等键提交 `DOCUMENT_SPEC` 任务。提交成功后写回 `jobId`。中断恢复时以原请求主体和幂等键重放，可取得同一任务。失败重试或工件过期后再次导出时，新建导出尝试。草稿预览直接读取结构化章节块，Word 来自对应定版版本的 `DocumentSpec`。 [现有异步导出契约](../README.md#统一-generation-job-rest-api)
 
@@ -121,4 +121,4 @@ flowchart LR
 | 3. 联调真实评估数据 | 接通评估结果清单和按版本读取接口，核验门户登录与租户边界。 | 真实测试结果可追溯到来源版本。口径不同的样本只分别展示数据。无权用户无法读取报告、来源或下载工件。 |
 | 4. 扩充原型能力 | 依次接入本地材料解析、逐章自然语言修订、PDF 导出和多模板后台。模板后台沿用草稿、审核、发布和样例渲染的治理模式。 | 自然语言修订先形成待确认稿。历史报告能按绑定版本查看。发布新版模板后，新任务可选择该版本。 |
 
-首期回归重点是上游超时、模型返回越界 `factRefs`、章节中断恢复、双击确认、草稿并发编辑、跨租户读取和导出提交中断。 [现有逐章测试](../src/test/java/cn/bugstack/application/ai/report/StructuredReportAiApplicationTest.java) · [现有任务测试](../src/test/java/cn/bugstack/application/generation/GenerationJobApplicationTest.java)
+首期回归重点是上游超时、模型返回越界 `factRefs`、章节中断恢复、双击确认、草稿并发编辑、跨租户读取和导出提交中断。 [现有逐章测试](../agent-app/src/test/java/cn/bugstack/application/ai/report/StructuredReportAiApplicationTest.java) · [现有任务测试](../service-app/src/test/java/cn/bugstack/application/generation/GenerationJobApplicationTest.java)

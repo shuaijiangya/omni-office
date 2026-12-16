@@ -18,7 +18,7 @@ new UploadedDocxAiReportApplication(model).generate(
 
 模型每个槽位返回一个小 JSON：段落为 `{"text":"..."}`，表格为 `{"rows":[["...","..."]]}`，图表为 `{"chartType":"COLUMN","title":"...","categories":["..."],"seriesName":"...","values":[1]}`。这些 JSON 是模型响应，不是调用方要准备的输入文件。系统校验行宽、类别与数值一一对应、原文数字来源；如果图表标题与已生成表格的指标列匹配，还会逐类别核对对应数值。校验失败时带原因重试，仍失败就停止导出，不用程序猜测或补造数据。图表采用可编辑的 Word 原生图表。
 
-真实 Ollama 示例为 [UploadedDocxAiReportApplicationLiveTest](../src/test/java/cn/bugstack/application/template/importer/UploadedDocxAiReportApplicationLiveTest.java)。它使用[示例模板](examples/项目源码结构评估报告模板.docx)的上传字节、运行时统计的仓库源码事实，执行以下命令并生成 `target/uploaded-template-all-ai-report.docx`：
+真实 Ollama 示例为 [UploadedDocxAiReportApplicationLiveTest](../agent-app/src/test/java/cn/bugstack/application/template/importer/UploadedDocxAiReportApplicationLiveTest.java)。它使用[示例模板](examples/项目源码结构评估报告模板.docx)的上传字节、运行时统计的仓库源码事实，执行以下命令并生成 `target/uploaded-template-all-ai-report.docx`：
 
 ```bash
 env JAVA_HOME=/Library/Java/JavaVirtualMachines/jdk-11.0.17.jdk/Contents/Home \

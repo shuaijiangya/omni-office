@@ -22,11 +22,21 @@ public final class DefaultDynamicDocumentExporter implements DynamicDocumentExpo
     private final ReportDocumentValidator documentValidator;
     private final ReportDocumentRenderer renderer;
 
+    /** 使用内置文档校验器、编译器和渲染器。 */
     public DefaultDynamicDocumentExporter() {
         this(new DocumentSpecValidator(), new DefaultDocumentSpecCompiler(),
                 new DocumentSpecBlueprintFactory(), new ReportDocumentValidator(), new DocxReportCompiler());
     }
 
+    /**
+     * 使用指定组件构建文档导出服务。
+     * @param specValidator 输入协议校验器
+     * @param specCompiler 协议到语义文档的编译器
+     * @param blueprintFactory 文档布局工厂
+     * @param documentValidator 语义文档校验器
+     * @param renderer 文件渲染器
+     * @throws IllegalArgumentException 任一依赖为空
+     */
     public DefaultDynamicDocumentExporter(DocumentSpecValidator specValidator,
                                           DocumentSpecCompiler specCompiler,
                                           DocumentSpecBlueprintFactory blueprintFactory,
@@ -49,7 +59,11 @@ public final class DefaultDynamicDocumentExporter implements DynamicDocumentExpo
             throw new IllegalArgumentException("document output format must not be null");
         }
         PreparedDynamicDocument prepared = prepare(spec);
-        return renderer.renderToBytes(prepared.document, prepared.blueprint, format);
+        byte[] bytes = renderer.renderToBytes(prepared.document, prepared.blueprint, format);
+        if (bytes == null || bytes.length == 0) {
+            throw new IllegalStateException("文档渲染器未返回文件");
+        }
+        return bytes;
     }
 
     @Override
@@ -62,8 +76,14 @@ public final class DefaultDynamicDocumentExporter implements DynamicDocumentExpo
     }
 
     private PreparedDynamicDocument prepare(DocumentSpec spec) {
+        if (spec == null) {
+            throw new IllegalArgumentException("文档描述不能为空");
+        }
         specValidator.validate(spec).throwIfInvalid();
         ReportDocument document = specCompiler.compile(spec);
+        if (document == null) {
+            throw new IllegalStateException("文档编译器未返回文档");
+        }
         List<String> semanticErrors = documentValidator.validate(document);
         if (!semanticErrors.isEmpty()) {
             throw new IllegalArgumentException("compiled report document is invalid: "

@@ -18,8 +18,14 @@ public final class TemplateTypography {
             "左对齐","left","右对齐","right","两端对齐","both");
     private TemplateTypography(){}
 
-    /** Resolve once, before running the agent. Do not consult the mutable library during export or retry. */
+    /**
+     * 将样式模板中已启用的规则解析为可冻结的排版参数。
+     * @param rules 样式规则对象
+     * @return 按标题、正文、表头和表体分组的规则
+     * @throws IllegalArgumentException 规则缺失或不支持
+     */
     public static ObjectNode resolve(JsonNode rules) {
+        if (rules == null || !rules.isObject()) throw new IllegalArgumentException("缺少样式模板规则");
         ObjectNode result=JsonNodeFactory.instance.objectNode();
         FormFormatStandard.activeRules(rules).fields().forEachRemaining(entry->{
             String role=entry.getKey();

@@ -39,6 +39,9 @@ import java.util.Objects;
  */
 public final class CsciTemplateRenderer {
 
+    /** 初始化设计说明所需的 Word 和 Visio 渲染器。 */
+    public CsciTemplateRenderer() {}
+
     /** 负责生成可编辑 Visio 图及其预览图片。 */
     private final VsdxDiagramRenderer diagrams = new VsdxDiagramRenderer();
 
@@ -51,10 +54,12 @@ public final class CsciTemplateRenderer {
      * @throws Exception 模板或图形生成失败时抛出
      */
     public void render(Path template, CsciDesign design, Path output) throws Exception {
-        Objects.requireNonNull(template, "template");
-        Objects.requireNonNull(design, "design");
-        Objects.requireNonNull(output, "output");
-        if (design.software == null || design.modules.isEmpty()) {
+        if (template == null || design == null || output == null || output.toAbsolutePath().getParent() == null
+                || template.toAbsolutePath().normalize().equals(output.toAbsolutePath().normalize())) {
+            throw new IllegalArgumentException("请提供设计数据和不同的模板、输出路径");
+        }
+        if (design.software == null || design.software.isBlank() || design.modules.isEmpty()
+                || design.modules.stream().anyMatch(Objects::isNull) || design.databaseTables.stream().anyMatch(Objects::isNull)) {
             throw new IllegalArgumentException("至少需要一个软件及一个功能模块");
         }
         AsposeWordsLicenseLoader.applyConfiguredLicense();
@@ -301,7 +306,6 @@ public final class CsciTemplateRenderer {
          */
         private void methodDesign(CsciDesign.Method method, Path diagramDirectory,
                                   int featureIndex) throws Exception {
-            CsciNameBasedDraftEnricher.ensureFlowSteps(method);
             heading(8, method.name);
             heading(9, "函数描述");
             normal(method.description);

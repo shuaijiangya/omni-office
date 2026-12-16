@@ -13,8 +13,11 @@ import java.util.Map;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CancellationException;
 
-/** Each conversation turn has its own AgentScope agent and its own authorized toolkit. */
+/** 负责把工作流或独立的角色会话交给 AgentScope 运行。 */
 public final class AuthoringRuntime implements WordAgentRuntime {
+    /** 供 ServiceLoader 装配 AgentScope 执行器。 */
+    public AuthoringRuntime() {}
+
     @Override public void act(cn.bugstack.application.reportagent.OfficeAgent session) throws Exception {
         new OfficeReAct(session).run();
     }
@@ -22,6 +25,7 @@ public final class AuthoringRuntime implements WordAgentRuntime {
     @Override public String name(){return "AgentScope";}
 
     @Override public void run(Workflow workflow) throws Exception {
+        if (workflow == null) throw new IllegalArgumentException("缺少工作流");
         try {
             new AuthoringAgent(workflow).call("执行当前文档任务").block();
         } catch (RuntimeException error) {
@@ -47,13 +51,16 @@ public final class AuthoringRuntime implements WordAgentRuntime {
             });
         }
         private String invoke(String label, Callable<String> action) throws Exception {
+            if (label == null || label.isBlank() || action == null) throw new IllegalArgumentException("缺少步骤说明或工具");
             String name="word_step_"+(++step);
             toolkit.registerAgentTool(new Step(name,label,action));
             var use=ToolUseBlock.builder().name(name).id(name).input(Map.of()).build();
             var param=ToolCallParam.builder().toolUseBlock(use).input(use.getInput()).agent(this).build();
             try {
-                var result=toolkit.getTool(name).callAsync(param).block();
-                if(result==null || result.getState()!=ToolResultState.SUCCESS)throw new IllegalStateException(label+"失败");
+                var tool = toolkit.getTool(name);
+                if (tool == null) throw new IllegalStateException("未找到已注册的步骤");
+                var result=tool.callAsync(param).block();
+                if(result==null || result.getOutput()==null || result.getState()!=ToolResultState.SUCCESS)throw new IllegalStateException(label+"失败");
                 return result.getOutput().stream().filter(TextBlock.class::isInstance).map(TextBlock.class::cast)
                         .map(TextBlock::getText).findFirst().orElse("");
             } catch (RuntimeException error) {
@@ -71,7 +78,11 @@ public final class AuthoringRuntime implements WordAgentRuntime {
         @Override public String getDescription(){return label;}
         @Override public Map<String,Object> getParameters(){return Map.of("type","object","properties",Map.of());}
         @Override public Mono<ToolResultBlock> callAsync(ToolCallParam ignored){
-            return Mono.fromCallable(()->ToolResultBlock.text(action.call()).withState(ToolResultState.SUCCESS));
+            return Mono.fromCallable(() -> {
+                String result = action.call();
+                if (result == null) throw new IllegalStateException("步骤未返回执行结果");
+                return ToolResultBlock.text(result).withState(ToolResultState.SUCCESS);
+            });
         }
     }
 }

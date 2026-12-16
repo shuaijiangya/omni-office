@@ -233,10 +233,10 @@ env JAVA_HOME=/Library/Java/JavaVirtualMachines/jdk-11.0.17.jdk/Contents/Home \
 env JAVA_HOME=/Library/Java/JavaVirtualMachines/jdk-11.0.17.jdk/Contents/Home \
   /Users/luojiang/maven/apache-maven-3.6.3/bin/mvn \
   -Dmaven.repo.local=/Users/luojiang/maven/repository \
-  -pl office-app -am -DskipTests package -Dmdep.outputFile="$PWD/target/structured-report-classpath.txt" \
+  -pl agent-app -am -DskipTests package -Dmdep.outputFile=target/structured-report-classpath.txt \
   org.apache.maven.plugins:maven-dependency-plugin:3.6.1:build-classpath
 /Library/Java/JavaVirtualMachines/jdk-11.0.17.jdk/Contents/Home/bin/java \
-  -cp "target/classes:$(<target/structured-report-classpath.txt)" \
+  -cp "agent-app/target/classes:$(<agent-app/target/structured-report-classpath.txt):lib/*" \
   cn.bugstack.application.ai.report.StructuredReportOllamaExample \
   docs/examples/structured-report-template.json \
   docs/examples/structured-report-business-data.json \

@@ -1,7 +1,7 @@
 package cn.bugstack.studio;
 
 import cn.bugstack.application.ai.StructuredAiClient;
-import cn.bugstack.application.external.http.McpHttpServerMain;
+import cn.bugstack.application.ai.AgentModelFactory;
 import cn.bugstack.application.reportagent.AgentReports;
 import cn.bugstack.application.reportagent.WordAgentRuntime;
 import cn.bugstack.application.template.FileWordContentTemplates;
@@ -18,9 +18,15 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Map;
 
+/** 报告工作台入口，负责装配模板库、模型配置、会话存储与 AgentScope 运行时。 */
 @SpringBootApplication(exclude = DataSourceAutoConfiguration.class)
 public class StudioApplication {
+    /**
+     * 启动工作台。
+     * @param args Spring Boot 参数，无参数时可传空数组
+     */
     public static void main(String[] args) {
+        if (args == null) throw new IllegalArgumentException("启动参数数组不能为 null");
         SpringApplication.run(StudioApplication.class,args);
     }
 
@@ -28,9 +34,10 @@ public class StudioApplication {
 
     @Bean
     Workspace workspace(@Value("${studio.root}") Path directory, @Value("${studio.offline:false}") boolean offline) throws IOException {
+        if (directory == null || directory.toString().isBlank()) throw new IllegalArgumentException("缺少工作区路径");
         var root=Files.createDirectories(directory.toAbsolutePath().normalize());
         Map<String,String> env=offline?Map.of():System.getenv();
-        StructuredAiClient client=McpHttpServerMain.configuredAiClient(env,root);
+        StructuredAiClient client=AgentModelFactory.configuredAiClient(env,root);
         var models=new StudioModels(root,env,client);
         var store=WordWorkspaceStores.open(root,env);
         var templates=new FileWordContentTemplates(root.resolve("word-content-templates"),client,store);

@@ -174,7 +174,7 @@ class StudioApplicationTest {
     @Test void modelSettingsRestoreParametersButNeverMoveTheStartupKeyOrPersistCustomKeys()throws Exception{
         var file=Files.writeString(root.resolve("test-key"),"official-test-only");
         var env=Map.of("OMNI_OFFICE_SRS_OPENAI_KEY_FILE",file.toString());
-        var original=cn.bugstack.application.external.http.McpHttpServerMain.configuredAiClient(env,root);
+        var original=cn.bugstack.application.ai.AgentModelFactory.configuredAiClient(env,root);
         var models=new StudioModels(root,env,original);
         var startup=models.settings();
         assertEquals("startup",startup.path("keySource").asText());

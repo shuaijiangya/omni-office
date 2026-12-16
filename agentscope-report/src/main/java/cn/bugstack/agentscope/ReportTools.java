@@ -1,7 +1,7 @@
 package cn.bugstack.agentscope;
 
 import cn.bugstack.application.document.DefaultDynamicDocumentExporter;
-import cn.bugstack.application.reportagent.AgentWord;
+import cn.bugstack.application.word.WordDocuments;
 import cn.bugstack.application.template.TemplateDocumentAssembler;
 import cn.bugstack.export.api.ReportOutputFormat;
 import cn.bugstack.protocol.document.DocumentSpec;
@@ -29,7 +29,7 @@ import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 
-/** Request-scoped tool state. Only short receipts travel through the agent message stream. */
+/** 一次批量导出所用的工具。文件和原始资料留在本次会话，工具只向 Agent 返回简短回执。 */
 public final class ReportTools {
     static final ObjectMapper JSON = new ObjectMapper()
             .enable(JsonParser.Feature.STRICT_DUPLICATE_DETECTION)
@@ -45,31 +45,55 @@ public final class ReportTools {
     private byte[] word;
     private boolean verified;
 
-    ReportTools(Path content, Path style, List<Path> sources) {
-        this.content = content;
-        this.style = style;
-        this.sources = sources;
+    static void validateInputs(Path content, Path style, List<Path> sources) {
+        if (content == null || content.toString().isBlank() || style == null || style.toString().isBlank()
+                || sources == null || sources.isEmpty() || sources.stream().anyMatch(p -> p == null || p.toString().isBlank())) {
+            throw new IllegalArgumentException("请提供内容模板、样式模板和资料路径");
+        }
     }
 
+    ReportTools(Path content, Path style, List<Path> sources) {
+        validateInputs(content, style, sources);
+        this.content = content;
+        this.style = style;
+        this.sources = List.copyOf(sources);
+    }
+
+    /**
+     * 逐个核实测试结果并登记证据。
+     * @return 测试套件数量
+     * @throws Exception 读取失败或套件统计与实际结果不一致
+     */
     @Tool(name = "audit_test_results", description = "逐例核对 Surefire XML 和各套件汇总，生成统计与来源索引")
     public ToolResultBlock auditTests() throws Exception {
         facts = new SurefireEvidence().collect(sources, evidence);
         return success(facts.get("suites") + " 个测试套件");
     }
 
+    /**
+     * 解析指定的业务 JSON 并记录来源摘要。
+     * @return 顶层字段数量
+     * @throws IOException 文件读取或解析失败
+     */
     @Tool(name = "read_business_data", description = "读取调用方指定的结构化业务事实")
     public ToolResultBlock readBusinessData() throws IOException {
         if (sources.size() != 1) throw new IllegalArgumentException("请指定一个业务 JSON 文件");
         Path source = sources.get(0);
         byte[] bytes = Files.readAllBytes(source);
         facts = JSON.readTree(bytes);
-        if (!facts.isObject()) throw new IllegalArgumentException("业务数据必须是 JSON 对象");
+        if (facts == null || !facts.isObject()) throw new IllegalArgumentException("业务数据必须是 JSON 对象");
         evidence.put("kind", "json").put("file", source.getFileName().toString()).put("sha256", sha256(bytes));
         return success(facts.size() + " 个顶层字段");
     }
 
+    /**
+     * 绑定两份模板和已读取的资料。
+     * @return 一级章节数
+     * @throws IOException 模板读取失败
+     */
     @Tool(name = "assemble_templates", description = "校验业务事实，展开内容模板并绑定独立的 Word 样式快照")
     public ToolResultBlock assemble() throws IOException {
+        if (facts == null || !facts.isObject()) throw new IllegalStateException("请先读取资料");
         byte[] structure = Files.readAllBytes(content);
         byte[] format = Files.readAllBytes(style);
         var template = new DocumentTemplateSpecJsonCodec(JSON).read(new ByteArrayInputStream(structure));
@@ -83,15 +107,29 @@ public final class ReportTools {
         return success(spec.getSections().size() + " 个一级章节");
     }
 
+    /**
+     * 调用文档库导出已组装的文档。
+     * @return 文件字节数
+     * @throws IllegalStateException 尚未完成模板组装
+     */
     @Tool(name = "export_word", description = "使用 Omni Office 的 DocumentSpec 导出 DOCX")
     public ToolResultBlock exportWord() {
+        if (spec == null) throw new IllegalStateException("请先完成模板组装");
+        // 重新渲染后必须再做一次成品回读，不能重复使用上一份文件的通过标记。
+        verified = false;
         word = new DefaultDynamicDocumentExporter().exportToBytes(spec, ReportOutputFormat.DOCX);
         return success(word.length + " 字节");
     }
 
+    /**
+     * 按原始章节顺序逐项检查成品。
+     * @return 通过检查的回执
+     * @throws IOException 成品无法读取
+     */
     @Tool(name = "verify_word", description = "按顺序回读一级标题、正文和普通表格，拒绝残留占位符")
     public ToolResultBlock verifyWord() throws IOException {
-        JsonNode blocks = AgentWord.parse(word, "report.docx").required("blocks");
+        if (word == null || word.length == 0 || spec == null) throw new IllegalStateException("请先导出 Word");
+        JsonNode blocks = WordDocuments.parse(word, "report.docx").required("blocks");
         if (blocks.toString().contains("{{")) throw new IllegalStateException("文档仍含模板占位符");
         Iterator<JsonNode> actual = blocks.iterator();
         for (var section : spec.getSections()) {
@@ -107,7 +145,7 @@ public final class ReportTools {
                 }
             }
         }
-        manifest.set("verification", cn.bugstack.application.reportagent.WordDeliveryCheck.paginate(word));
+        manifest.set("verification", cn.bugstack.application.word.WordDeliveryCheck.paginate(word));
         verified = true;
         return success(blocks.size() + " 个文档块");
     }
@@ -126,6 +164,7 @@ public final class ReportTools {
     }
 
     void publish(Path output, List<Map<String, String>> trace) throws IOException {
+        if (output == null || output.getParent() == null || trace == null) throw new IllegalArgumentException("缺少输出目录或工具记录");
         if (!verified) throw new IllegalStateException("Word 尚未通过回读校验");
         if (Files.exists(output)) throw new java.nio.file.FileAlreadyExistsException(output.toString());
         Files.createDirectories(output.getParent());

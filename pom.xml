@@ -12,6 +12,8 @@
     <modules>
         <module>agent-framework</module>
         <module>office-app</module>
+        <module>agent-app</module>
+        <module>service-app</module>
         <module>agentscope-report</module>
         <module>report-studio</module>
     </modules>
