@@ -3,8 +3,8 @@ package cn.bugstack.application.template;
 import cn.bugstack.protocol.template.DocumentTemplateSpec;
 import cn.bugstack.protocol.template.DocumentTemplateSpecVersion;
 import com.fasterxml.jackson.databind.JsonNode;
-import com.networknt.schema.JsonSchemaFactory;
-import com.networknt.schema.SpecVersion;
+import com.networknt.schema.SchemaRegistry;
+import com.networknt.schema.SpecificationVersion;
 
 import java.util.ArrayList;
 import java.util.Iterator;
@@ -17,13 +17,13 @@ public final class DocumentTemplateSpecValidator {
 
     private static final Pattern TEMPLATE_ID = Pattern.compile("[a-z][a-z0-9]*(?:[.-][a-z0-9]+)*");
     private static final Pattern VERSION = Pattern.compile("[0-9]+\\.[0-9]+\\.[0-9]+(?:-[0-9A-Za-z.-]+)?");
-    private final JsonSchemaFactory schemaFactory;
+    private final SchemaRegistry schemaFactory;
 
     public DocumentTemplateSpecValidator() {
-        this(JsonSchemaFactory.getInstance(SpecVersion.VersionFlag.V202012));
+        this(SchemaRegistry.withDefaultDialect(SpecificationVersion.DRAFT_2020_12));
     }
 
-    public DocumentTemplateSpecValidator(JsonSchemaFactory schemaFactory) {
+    public DocumentTemplateSpecValidator(SchemaRegistry schemaFactory) {
         if (schemaFactory == null) {
             throw new IllegalArgumentException("json schema factory must not be null");
         }

@@ -2,7 +2,7 @@
 
 ## 启动 Spring Boot 报告工作台
 
-应用在 [report-studio](report-studio)，启动类为 [StudioApplication.java](report-studio/src/main/java/cn/bugstack/studio/StudioApplication.java)。工作台用 AgentScope 生成报告、按章修订并核对资料引文，提供内容模板和样式模板的可视化编辑器。
+应用在 [report-studio](report-studio)，启动类为 [StudioApplication.java](report-studio/src/main/java/cn/bugstack/studio/StudioApplication.java)。工作台由 AgentScope 主编规划并调用 Omni Office 工具，按内容模板和样式模板生成或修订 Word。独立审查发现问题后，由修复 Agent 定点改写并重新送审。[查看调用链和归档条件](docs/word-report-agent.md#如何跟读一次生成)。
 
 1. 准备 JDK 17 以上版本，推荐 JDK 21。按 [Aspose 依赖脚本](scripts/bootstrap-aspose.sh) 的要求将两个 JAR 放到 `lib/`。
 2. 在 IntelliJ IDEA 中打开根目录的 [pom.xml](pom.xml)，将项目和 Maven 的 JDK 设为 21，在 Maven 窗口点 **Reload All Maven Projects**。默认导入四个模块，无需选择 profile。

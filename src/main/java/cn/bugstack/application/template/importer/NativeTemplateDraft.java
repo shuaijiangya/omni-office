@@ -117,6 +117,11 @@ public final class NativeTemplateDraft {
     }
 
     public static byte[] render(Path frozen,JsonNode original,JsonNode draft,JsonNode typography)throws IOException{
+        return render(frozen,original,draft,typography,false);
+    }
+
+    /** Scope style changes to the edited blocks when revising an existing Word document. */
+    public static byte[] render(Path frozen,JsonNode original,JsonNode draft,JsonNode typography,boolean editedOnly)throws IOException{
         validate(original,draft);
         try(ZipFile zip=new ZipFile(frozen.toFile());
             var in=zip.getInputStream(zip.getEntry(NativeWordStyles.MAIN))){
@@ -157,7 +162,7 @@ public final class NativeTemplateDraft {
                             WordSectionEdits.newParagraph(body,donors.getOrDefault(section,donors.get("")),block.required("text").asText());
                     body.insertBefore(next,last.getNextSibling());last=next;
                 }
-                TemplateTypography.apply(last,block,typography);
+                if(!editedOnly || !block.equals(source))TemplateTypography.apply(last,block,typography);
             }
             for(var removed:old.keySet()){
                 Element node=position(positions,removed);
@@ -171,6 +176,7 @@ public final class NativeTemplateDraft {
             else if(WordTocCache.hasTableCaptions(root))WordTocCache.refreshPages(zip,xml);
             byte[] bytes=NativeWordReport.packageWithMain(zip,xml);
             NativeWordStyles.verify(bytes,NativeWordStyles.expectedAfterReflow(root,styles),Set.of(),root);
+            if(!typography.isEmpty())verifyOutput(bytes,draft,typography,editedOnly?original:null);
             return bytes;
         }catch(IllegalArgumentException | IOException e){throw e;}
         catch(Exception e){throw new IOException("无法按冻结的 Word 模板导出",e);}
@@ -249,6 +255,11 @@ public final class NativeTemplateDraft {
     }
     /** Compare the requested content with the serialized package, independent of the writer's DOM. */
     public static void verifyOutput(byte[] bytes,JsonNode draft)throws IOException{
+        verifyOutput(bytes,draft,JSON.objectNode(),null);
+    }
+    private static void verifyOutput(byte[] bytes,JsonNode draft,JsonNode typography,JsonNode unchanged)throws IOException{
+        var original=new HashMap<String,JsonNode>();
+        if(unchanged!=null)for(var b:unchanged)original.put(b.required("id").asText(),b);
         try(var zip=new ZipInputStream(new ByteArrayInputStream(bytes))){
             for(var entry=zip.getNextEntry();entry!=null;entry=zip.getNextEntry()){
                 if(!NativeWordStyles.MAIN.equals(entry.getName()))continue;
@@ -267,6 +278,12 @@ public final class NativeTemplateDraft {
                     var b=draft.path(next++);
                     if(b.isMissingNode() || b.has("rows")!=table)throw new IOException("正文块数量或顺序不一致");
                     if(!b.path("locked").asBoolean())verifyText(node,b);
+                    if(!typography.isEmpty() && !b.equals(original.get(b.get("id").asText()))){
+                        // Reapplying the frozen rules to the saved XML must be a no-op.
+                        Element expected=(Element)node.cloneNode(true);
+                        TemplateTypography.apply(expected,b,typography);
+                        if(!expected.isEqualNode(node))throw new IOException("导出样式与冻结的样式模板不一致");
+                    }
                 }
                 if(next!=draft.size())throw new IOException("回读的正文块数量不一致");
                 return;

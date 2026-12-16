@@ -123,9 +123,9 @@ function cards() {
   wrap.append(plus)
 }
 function syncButton() {
-  $('start').disabled = posting || !ready || !model
+  $('start').disabled = posting || !ready || !model || !style
   $('start').title = model ? '⌘ / Ctrl + Enter' : '请先打开「模型设置」配置生成模型'
-  $('preflight').disabled=posting || !selected || !ready
+  $('preflight').disabled=posting || !selected || !ready || !style
   $('preflight').querySelector('span').textContent=mode==='edit'?'修改前检查':'生成前检查'
 }
 async function choose(entry) {
@@ -182,7 +182,7 @@ function switchMode(value) {
   if (mode===value) return
   drafts[mode] = $('prompt').value
   mode = value
-  $('stylePick').hidden=mode==='edit'
+  $('stylePick').hidden=false
   for (const key of Object.keys(drafts)) $(key).setAttribute('aria-pressed',key===mode)
   $('prompt').value = drafts[mode]
   $('prompt').placeholder = placeholders[mode]
@@ -220,9 +220,10 @@ function updateSelection() {
   cards()
   chips()
   $('chosen').textContent=selected?.name || '选择模板'
-  $('styleName').textContent=style?.name || '原生样式'
-  $('stylePick').title='样式模板 · '+(style?.name || '沿用内容模板排版')
+  $('styleName').textContent=style?.name || '选择样式模板'
+  $('stylePick').title='样式模板 · '+(style?.name || '请选择样式模板')
   $('stylePick').classList.toggle('hasStyle',!!style)
+  syncButton()
 }
 const library = createLibrary({
   show, attachments,
@@ -277,7 +278,7 @@ function reportInput(){
   return {
     templateMode:mode,templateId:selected.templateId,templateRevision:outlineRevision,
     documentType:({design:'design',requirements:'srs'})[selected.kind]||'report',
-    ...(mode==='generate' && style ? {styleTemplateId:style.id,styleTemplateRevision:style.revision} : {}),
+    styleTemplateId:style.id,styleTemplateRevision:style.revision,
     materialIds:[...attachments.keys()],prompt:$('prompt').value.trim(),...scopeValues($('scope'))
   }
 }
@@ -341,7 +342,7 @@ $('help').onclick=()=>{
     ['模型设置','在右上角或侧栏底部切换模型。先测试地址和结构化输出，保存后从下一轮任务开始生效。手填密钥仅保留到服务重启。'],
     ['按模板生成','选用内置模板，或上传设置了标题样式的 DOCX。填写需求和可核实的事实，添加参考资料，按 ⌘ / Ctrl + Enter 生成。'],
     ['生成前检查','查看需要填写的章节、样表和受保护内容，核对实际使用的资料摘录。检查在本机完成，不会创建报告或调用模型。'],
-    ['搭配样式','内容模板确定章节和表格。生成报告时可另选样式模板，覆盖标题、正文、表头和表内文字的字体、字号、颜色、粗细与对齐方式。修改章节时保留原稿的样式。'],
+    ['搭配样式','内容模板确定章节和表格。生成报告必须绑定样式模板，覆盖标题、正文、表头和表内文字的字体、字号、颜色、粗细与对齐方式。修改章节时只对改动的内容套用所选样式。'],
     ['修改指定章节','上传现有 Word，切换到「修改章节」并选定范围。可选择另一章作为只读参考。核对修改建议后，确认生成新版本。'],
     ['重新生成章节','在助手下方点击「重新生成章节」，选择目标和可选的参考章。重新撰写包含子章节，可补充新要求，差异经你确认后才写入。'],
     ['资料溯源','在「核对」页查看报告片段和对应原文。也可点正文或表格中的可编辑位置，查看资料依据。引文来自创建时选定的摘录。'],
@@ -362,7 +363,7 @@ async function connect(){
   try{
     [info,formats,files]=await Promise.all([
       request('/v1/studio'),
-      !id && query.has('style')?request(STYLES):null,
+      !id?request(STYLES):null,
       !id && query.has('material')?request(MATERIALS):null
     ])
   }catch(error){
@@ -378,7 +379,7 @@ async function connect(){
   else {
     await choose(templates.find(t=>t.templateId===query.get('template')) || templates[0])
     if(formats){
-      style=formats.templates.find(t=>t.id===query.get('style'))
+      style=formats.templates.find(t=>t.id===(query.get('style')||'SRS'))
       updateSelection()
     }
     if (files) {

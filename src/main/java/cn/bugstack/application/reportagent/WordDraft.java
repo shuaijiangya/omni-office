@@ -95,7 +95,10 @@ final class WordDraft {
     }
     boolean hasOutline(){return checkpoint.has("outline");}
     JsonNode sections(){return checkpoint.at("/outline/sections");}
-    JsonNode current(){return sections().get(completed.size());}
+    // The agent may write in any order. Template order is restored at assembly time.
+    JsonNode selectedSection;
+    String brief="";
+    JsonNode current(){return selectedSection!=null?selectedSection:sections().get(completed.size());}
     private static String field(JsonNode node,String key,int limit)throws AgentEngine.Retryable{
         var value=node.path(key);
         if(!value.isTextual() || value.asText().isBlank() || value.asText().length()>limit ||
@@ -109,6 +112,7 @@ final class WordDraft {
         }else{
             ctx.set("outline",checkpoint.get("outline"));
             ctx.set("section",current());
+            if(!brief.isBlank())ctx.put("sectionBrief",brief);
             if(bound!=null){
                 bound.examples(ctx,current());
                 bound.regenerationContext(ctx,current());
@@ -264,7 +268,7 @@ final class WordDraft {
             +"|(?:已通过|通过了|得到|完成了)(?:初步|全部|正式)?(?:验证|验收|审查|测试)"
             +"|(?:基本|完全|总体)(?:可行|达标|有效|合格)|(?:明显|显著|大幅)(?:改善|提高|提升|降低|下降)");
     private static final java.util.regex.Pattern ATTRIBUTION=java.util.regex.Pattern.compile(
-            "数据(?:来源(?:为|于|是|[：:])|来自|取自|源于)\\s*([^。；，,\\n]{2,100})");
+            "数据(?:来源(?:为|于|是|[：:])|来自|取自|源于|基于|采自|提取自)\\s*([^。；，,\\n]{2,100})");
     static ArrayNode claims(JsonNode blocks,JsonNode state){
         var evidence=state.path("evidence");
         var warnings=JSON.createArrayNode();
@@ -287,11 +291,17 @@ final class WordDraft {
         return warnings;
     }
 
-    private static void checkClaims(String text,SrsReview.Location location,StringBuilder supplied,JsonNode evidence,ArrayNode warnings){
+    static String unsupportedAttribution(String text,CharSequence supplied){
         var sourceClaim=ATTRIBUTION.matcher(text);
-        if(sourceClaim.find() && !sourceClaim.group(1).matches(".*(?:待确认|未提供|用户提供|未说明).*")
-                && supplied.indexOf(sourceClaim.group(1).strip())<0)
-            location.report(warnings,"请核实数据来源“"+sourceClaim.group(1)+"”，用户要求和资料摘录中未找到这一原文。");
+        while(sourceClaim.find()){
+            String claim=sourceClaim.group(1).strip();
+            if(!claim.matches(".*(?:待确认|未提供|用户提供|未说明).*") && !supplied.toString().contains(claim))return claim;
+        }
+        return null;
+    }
+    private static void checkClaims(String text,SrsReview.Location location,StringBuilder supplied,JsonNode evidence,ArrayNode warnings){
+        String claim=unsupportedAttribution(text,supplied);
+        if(claim!=null)location.report(warnings,"请核实数据来源“"+claim+"”，用户要求和资料摘录中未找到这一原文。");
         if(evidence.isEmpty())return;
         var match=CONCLUSION.matcher(text);
         while(match.find()){

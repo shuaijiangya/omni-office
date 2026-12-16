@@ -148,11 +148,8 @@ export function createLibrary({show,attachments,current,update}) {
         return setLabel(b,label+' · '+value)
       }
       bar.append(chip('内容模板',selected?.name || '选择内容模板','content','doc'))
-      if(isEditing())bar.append(el('small','修改章节沿用原稿样式'))
-      else{
-        bar.append(chip('样式模板',style?.name || '原生样式','styles','type'))
-        if(style)bar.append(symbol('恢复原生样式',async()=>{await update({style:null});render()},'close'))
-      }
+      bar.append(chip('样式模板',style?.name || '选择样式模板','styles','type'))
+      if(isEditing())bar.append(el('small','仅对修改内容套用样式'))
       $('composeWith').querySelector('span').textContent='返回创作'
     }
   }
@@ -165,8 +162,7 @@ export function createLibrary({show,attachments,current,update}) {
       }
       await update({})
     }else if(styles()){
-      if(isEditing())throw new Error('修改章节时保留原稿样式。切换到「生成报告」后可选用。')
-      await update({style:active(item)?null:item})
+      await update({style:item})
     }else if(!active(item)){
       await update({content:item})
     }
@@ -176,14 +172,10 @@ export function createLibrary({show,attachments,current,update}) {
   }
   function use(item,detail=false) {
     const chosen=active(item)
-    const label=material()?(chosen?'移除选择':'选为资料'):chosen?(styles()?'取消选用':'已选用'):'选用'
+    const label=material()?(chosen?'移除选择':'选为资料'):chosen?'已选用':'选用'
     const b=btn(label,()=>select(item),detail?'primary':'useItem',chosen?'check':'')
     b.setAttribute('aria-pressed',chosen)
     b.dataset.select=key(item)
-    if(styles() && isEditing()){
-      b.disabled=true
-      b.title='修改章节模式保留原稿样式'
-    }
     return b
   }
   function matches(item) {
@@ -259,7 +251,7 @@ export function createLibrary({show,attachments,current,update}) {
     }
 
     const kind=page
-    await openTemplateEditor({kind,item,action,canApply:!styles() || !isEditing(),finish:async(id,apply,changed)=>{
+    await openTemplateEditor({kind,item,action,canApply:true,finish:async(id,apply,changed)=>{
       if(page!==kind)return
       if(id!==key(item))reset()
       if(changed)await reload()

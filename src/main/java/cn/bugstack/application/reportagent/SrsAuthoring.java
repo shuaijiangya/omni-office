@@ -38,8 +38,10 @@ final class SrsAuthoring {
     private static final ExecutorService POOL=new ThreadPoolExecutor(2,2,30,TimeUnit.SECONDS,
             new ArrayBlockingQueue<>(24),r->{Thread t=new Thread(r,"srs-authoring");t.setDaemon(true);return t;});
     private static final Map<Path,Execution> ACTIVE=new ConcurrentHashMap<>();
-    private static final class Execution {
+    static final class Execution {
         volatile boolean cancelled;
+        volatile ObjectNode review;
+        volatile ArrayNode agents;
         volatile ArrayNode steps=JSON.createArrayNode();
         void update(AgentEngine.Event event){
             var copy=steps.deepCopy();
@@ -55,8 +57,10 @@ final class SrsAuthoring {
     private final FileWordFormatTemplates styles;
     private final StructuredAiClient client;
 
+    private final boolean studio;
     private final FileWordContentTemplates contents;
-    SrsAuthoring(Path root,WordWorkspaceStore store,FileWordFormatTemplates styles,StructuredAiClient client,FileWordContentTemplates contents){
+    SrsAuthoring(Path root,WordWorkspaceStore store,FileWordFormatTemplates styles,StructuredAiClient client,FileWordContentTemplates contents,boolean studio){
+        this.studio=studio;
         this.contents=contents;
         this.root=root;this.store=store;this.styles=styles;this.client=client;
     }
@@ -224,14 +228,18 @@ final class SrsAuthoring {
                 .put("fileName",record.at("/source/fileName").asText())
                 .put("styleRevision",record.at("/paragraphStyles/revision").asInt());
         String styleId=input.path("styleTemplateId").asText("");
+        if(studio && styleId.isEmpty())throw new IllegalArgumentException("请先选择样式模板");
         if(!styleId.isEmpty()){
-            if(!mode.equals("generate"))throw new IllegalArgumentException("修改章节保留原稿排版。");
+            if(!studio && !mode.equals("generate"))throw new IllegalArgumentException("修改章节保留原稿排版。");
             var style=styles.read(styleId);
             long revision=style.path("revision").asLong();
             if(input.has("styleTemplateRevision") && input.path("styleTemplateRevision").asLong(-1)!=revision)throw stale();
             info.put("styleTemplateRevision",revision);
             info.set("typography",TemplateTypography.resolve(style.required("rules")));
             info.put("styleTemplateId",styleId).put("profile",style.required("name").asText());
+            if(studio){
+                info.put("strictTemplates",true).put("styleSha256",digest(JSON.writeValueAsBytes(info.get("typography"))));
+            }
         }
         if(mode.equals("edit")){
             String target=input.path("targetId").asText();
@@ -263,7 +271,9 @@ final class SrsAuthoring {
         String template=input.path("templateId").asText("");
         String styleId=input.path("styleTemplateId").asText("");
         String mode=templateMode(input);
-        if(!styleId.isEmpty() && (template.isEmpty() || template.equals("SRS") || !"generate".equals(mode)))
+        if(studio && (!Set.of("generate","edit").contains(mode) || !template.matches("[a-f0-9-]{36}")))
+            throw new IllegalArgumentException("请选择内容模板和样式模板进行生成或编辑");
+        if(!studio && !styleId.isEmpty() && (template.isEmpty() || template.equals("SRS") || !"generate".equals(mode)))
             throw new IllegalArgumentException("生成报告时可搭配样式模板，修改章节保留原稿排版。");
         Path frozen=root.resolve(id).resolve("template.docx");
         var batch=new ArrayList<Change>();
@@ -494,9 +504,31 @@ final class SrsAuthoring {
             });
         }catch(RejectedExecutionException e){ACTIVE.remove(key);fail(state,e);}
     }
+    // Retry only the remote inference, never a tool mutation or publication transaction.
+    private StructuredAiClient transientRetry(StructuredAiClient selected,Execution execution){
+        return request->{
+            try{return selected.generateJson(request);}
+            catch(IllegalStateException failure){
+                if(execution.cancelled || Thread.currentThread().isInterrupted()
+                        || !(failure.getCause() instanceof IOException
+                        || String.valueOf(failure.getMessage()).matches(".*HTTP (429|5[0-9]{2})$")))throw failure;
+                try{Thread.sleep(700);}
+                catch(InterruptedException e){Thread.currentThread().interrupt();throw new CancellationException();}
+                if(execution.cancelled)throw new CancellationException();
+                return selected.generateJson(request);
+            }
+        };
+    }
     private void generate(ObjectNode v,Execution execution,StructuredAiClient selected)throws Exception{
-        var agent=new WordReportAgent(v,selected,()->saveCheckpoint(v));
-        agent.execute(()->execution.cancelled,execution::update);
+        var agent=new WordReportAgent(v,studio && selected!=null?transientRetry(selected,execution):selected,()->saveCheckpoint(v));
+        if(studio && v.has("contentTemplate") && !agent.auditing){
+            new ReportMission(agent,execution,blocks->{
+                var candidate=v.deepCopy();
+                candidate.set("blocks",blocks);
+                byte[] bytes=render(candidate,"candidate");
+                return WordDeliveryCheck.inspect(bytes,blocks,v.required("templateBlocks"));
+            }).run();
+        }else agent.execute(()->execution.cancelled,execution::update);
         last(v).set("steps",execution.steps);
         if(agent.audit!=null){
             ObjectNode report=agent.audit;
@@ -562,11 +594,16 @@ final class SrsAuthoring {
                 var m=Pattern.compile("HTTP [0-9]{3}").matcher(String.valueOf(failure.getMessage()));
                 if(m.find())reason="模型服务返回 "+m.group()+"，请检查模型配置和额度。";
             }
+            if(failure instanceof ReportMission.Stopped)reason=failure.getMessage();
             if(failure instanceof WordDeliveryCheck.Rejected)reason=failure.getMessage();
             if(failure instanceof WordReportAgent.InvalidResponse)reason=failure.getMessage();
             if(failure instanceof AgentEngine.LimitReached)reason="本轮超过执行上限，请重试，已完成的章节会保留。";
             var execution=ACTIVE.get(root.resolve(v.at("/job/id").asText()));
-            if(execution!=null)last(v).set("steps",execution.steps);
+            if(execution!=null){
+                last(v).set("steps",execution.steps);
+                if(execution.agents!=null)last(v).set("agents",execution.agents);
+                if(execution.review!=null)last(v).set("independentReview",execution.review);
+            }
             keepProgress(v);
             if("audit".equals(v.path("retryType").asText()) && failure instanceof IllegalArgumentException)
                 reason="核对结果缺少有效的原文位置或建议内容，请重新核对。未更改工作稿。";
@@ -580,7 +617,10 @@ final class SrsAuthoring {
             Path source=root.resolve(v.get("id").asText()).resolve("template.docx");
             if(!digest(Files.readAllBytes(source)).equals(v.at("/contentTemplate/sha256").asText()))
                 throw new IOException("冻结模板校验失败");
-            return NativeTemplateDraft.render(source,v.required("templateBlocks"),v.required("blocks"),v.at("/contentTemplate/typography"));
+            var info=v.required("contentTemplate");
+            if(info.path("strictTemplates").asBoolean())ReportMission.checkStyles(info);
+            return NativeTemplateDraft.render(source,v.required("templateBlocks"),v.required("blocks"),info.path("typography"),
+                    info.path("strictTemplates").asBoolean() && "edit".equals(info.path("mode").asText()));
         }
         if(v.has("template")){
             byte[] bytes=Files.readAllBytes(root.resolve(v.get("id").asText()).resolve("template.docx"));
@@ -604,6 +644,14 @@ final class SrsAuthoring {
                 tools.invoke("回读正文、表格和分页",()->{
                     var check=WordDeliveryCheck.inspect(output.get(),v.get("blocks"),v.get("templateBlocks"));
                     if(last(v).has("coverage"))check.set("coverage",last(v).remove("coverage"));
+                    if(v.at("/contentTemplate/strictTemplates").asBoolean()){
+                        check.put("styleTemplateId",v.at("/contentTemplate/styleTemplateId").asText());
+                        check.put("styleSha256",v.at("/contentTemplate/styleSha256").asText());
+                        var receipt=last(v);
+                        if(receipt.at("/independentReview/approved").asBoolean()
+                                && receipt.path("verifiedCandidate").asText().equals(digest(JSON.writeValueAsBytes(v.path("blocks")))))
+                            check.set("independentReview",receipt.path("independentReview").deepCopy());
+                    }
                     v.set("verification",check.put("runtime",runtime.name()).put("version",version));
                     return check.get("pages").asInt()+" 页已渲染";
                 });
@@ -617,6 +665,13 @@ final class SrsAuthoring {
         int major=v.path("major").asInt(),minor=v.path("minor").asInt(-1);
         if(publish){major++;minor=0;}else minor++;
         String version="V"+major+"."+minor,id=v.get("id").asText();
+        var currentTurn=last(v);
+        if("ReAct".equals(currentTurn.path("orchestration").asText()) && restored.isEmpty()){
+            String approved=currentTurn.path("verifiedCandidate").asText();
+            if(!currentTurn.at("/independentReview/approved").asBoolean()
+                    || !approved.equals(digest(JSON.writeValueAsBytes(v.required("blocks")))))
+                throw new ReportMission.Stopped("审查通过的内容与待归档版本不一致，未写入文档。");
+        }
         byte[] bytes=checkedExport(v,version);
         Path file=Files.createTempFile(Files.createDirectories(root.resolve(id)),"version-",".docx");
         try{

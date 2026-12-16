@@ -22,13 +22,6 @@
             <groupId>io.agentscope</groupId>
             <artifactId>agentscope-core</artifactId>
             <version>2.0.4</version>
-            <!-- The Office template compiler uses networknt 1.x. No model schema generation here. -->
-            <exclusions>
-                <exclusion>
-                    <groupId>com.networknt</groupId>
-                    <artifactId>json-schema-validator</artifactId>
-                </exclusion>
-            </exclusions>
         </dependency>
         <!-- Maven system dependencies are not transitive. Use the same local renderer as office-app. -->
         <dependency>

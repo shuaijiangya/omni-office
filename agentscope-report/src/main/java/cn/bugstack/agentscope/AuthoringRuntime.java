@@ -15,6 +15,10 @@ import java.util.concurrent.CancellationException;
 
 /** Each conversation turn has its own AgentScope agent and its own authorized toolkit. */
 public final class AuthoringRuntime implements WordAgentRuntime {
+    @Override public void act(cn.bugstack.application.reportagent.OfficeAgent session) throws Exception {
+        new OfficeReAct(session).run();
+    }
+
     @Override public String name(){return "AgentScope";}
 
     @Override public void run(Workflow workflow) throws Exception {

@@ -64,7 +64,7 @@ export async function openPreflight(input,{show,model,submit,reload}){
     const actions=el('div',null,'planTools')
     if(editing && error.status===409)actions.append(go('重新读取目录',reload))
     actions.append(templates())
-    if(!editing && input.styleTemplateId)actions.append(go('调整样式',()=>show('templates/styles')))
+    if(input.styleTemplateId)actions.append(go('调整样式',()=>show('templates/styles')))
     actions.append(materials(),editPrompt())
     sheet.replaceChildren(el('p',error.message,'planNotice'),actions)
     return

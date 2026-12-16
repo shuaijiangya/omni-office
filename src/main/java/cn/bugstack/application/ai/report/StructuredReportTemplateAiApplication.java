@@ -8,9 +8,8 @@ import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
-import com.networknt.schema.JsonSchemaFactory;
-import com.networknt.schema.SpecVersion;
-import com.networknt.schema.ValidationMessage;
+import com.networknt.schema.SchemaRegistry;
+import com.networknt.schema.SpecificationVersion;
 
 import java.util.Collections;
 import java.util.HashSet;
@@ -54,7 +53,7 @@ public final class StructuredReportTemplateAiApplication {
     private final StructuredAiClient client;
     private final AiGenerationPolicy policy;
     private final ObjectMapper mapper = new ObjectMapper();
-    private final JsonSchemaFactory schemaFactory = JsonSchemaFactory.getInstance(SpecVersion.VersionFlag.V202012);
+    private final SchemaRegistry schemaFactory = SchemaRegistry.withDefaultDialect(SpecificationVersion.DRAFT_2020_12);
     private final StructuredReportAiApplication reportApplication;
 
     /** 使用默认 AI 资源边界。 */
@@ -165,7 +164,7 @@ public final class StructuredReportTemplateAiApplication {
 
     /** 只校验模型响应是否符合标准 JSON 格式，不判断输入文本中的章节是否齐全。 */
     private void validateOutputFormat(JsonNode output, JsonNode schema) {
-        Set<ValidationMessage> errors = schemaFactory.getSchema(schema).validate(output);
+        List<com.networknt.schema.Error> errors = schemaFactory.getSchema(schema).validate(output);
         if (!errors.isEmpty()) {
             throw new IllegalArgumentException("AI output does not match report template JSON format: "
                     + errors.iterator().next().getMessage());

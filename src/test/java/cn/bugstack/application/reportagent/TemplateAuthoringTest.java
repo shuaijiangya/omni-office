@@ -21,6 +21,42 @@ import static cn.bugstack.application.reportagent.AgentMaterials.JSON;
 import static org.junit.jupiter.api.Assertions.*;
 
 class TemplateAuthoringTest {
+    @Test void repairCannotCopyAConstantToAnotherRecord()throws Exception{
+        var rows=JSON.readTree("[[\"操作\",\"异常\"],[\"提交\",\"FORM_EMPTY\"],[\"归档\",\"FILE_LOCKED\"]]");
+        assertTrue(IndependentReview.crossesRecords(rows,1,"归档时 FILE_LOCKED"));
+        assertFalse(IndependentReview.crossesRecords(rows,2,"文件已锁定 FILE_LOCKED"));
+        assertFalse(IndependentReview.crossesRecords(rows,1,"FORM_EMPTY 与 FILE_LOCKED_EXT"));
+        assertFalse(IndependentReview.crossesRecords(rows,1,"说明表单不能为空"));
+    }
+
+    @Test void omittedOrModifiedStyleSnapshotPreventsCandidateExport()throws Exception{
+        var snapshot=JSON.createObjectNode().put("styleTemplateId","SRS");
+        assertThrows(ReportMission.Stopped.class,()->ReportMission.checkStyles(snapshot));
+        var body=snapshot.putObject("typography").putObject("body").put("color","#163F8C");
+        snapshot.put("styleSha256",SrsAuthoring.digest(JSON.writeValueAsBytes(snapshot.get("typography"))));
+        ReportMission.checkStyles(snapshot);
+        body.put("color","#2266CC");
+        assertThrows(ReportMission.Stopped.class,()->ReportMission.checkStyles(snapshot));
+    }
+
+    @Test void replacingAnUnprovidedSourceWithAnotherDoesNotClearTheWarning(){
+        String supplied="比较两个月的转化率。";
+        assertEquals("运营系统",WordDraft.unsupportedAttribution("数据来源为运营系统。",supplied));
+        assertEquals("销售记录",WordDraft.unsupportedAttribution("数据基于销售记录。",supplied));
+        assertNull(WordDraft.unsupportedAttribution("数据基于销售记录。","请根据销售记录进行分析。"));
+        assertNull(WordDraft.unsupportedAttribution("数据来自用户提供的资料。",supplied));
+    }
+
+    @Test void recheckOfCorrectedMaterialDoesNotReintroduceTheRejectedInstruction(){
+        var sources=JSON.createArrayNode();
+        sources.addObject().put("basisId",1).put("origin","当前要求").put("text","错误的拟议表述");
+        sources.addObject().put("basisId",2).put("origin","M1").put("text","有效规则");
+        var review=IndependentReview.reviewSources(sources,true);
+        assertEquals(1,review.size());
+        assertEquals(2,review.get(0).path("basisId").asInt());
+        assertEquals(2,IndependentReview.reviewSources(sources,false).size());
+    }
+
     @TempDir Path root;
     final SrsAuthoringTest h=new SrsAuthoringTest();
     FileWordContentTemplates library;

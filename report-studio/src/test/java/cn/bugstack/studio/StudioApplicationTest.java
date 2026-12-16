@@ -198,6 +198,8 @@ class StudioApplicationTest {
     }
 
     @Test void modelSettingsArePinnedAcrossAnAgentScopeTurnAndChangeOnRegeneration()throws Exception{
+        var reviewTools=new java.util.concurrent.CopyOnWriteArrayList<String>();
+        var repairTools=new java.util.concurrent.CopyOnWriteArrayList<String>();
         var first=new java.util.concurrent.CountDownLatch(1);
         var resume=new java.util.concurrent.CountDownLatch(1);
         var calls=new java.util.concurrent.CopyOnWriteArrayList<String>();
@@ -212,7 +214,29 @@ class StudioApplicationTest {
             catch(InterruptedException e){Thread.currentThread().interrupt();}
             var context=json.readTree(input.at("/messages/1/content").asText());
             String result;
-            if(context.has("items"))result="{\"checks\":[{\"item\":1,\"refs\":[1]}]}";
+            if("author".equals(context.path("role").asText())){
+                var tasks=context.path("required");
+                var task=tasks.get(tasks.size()-1);
+                if(task.isTextual())result=json.writeValueAsString(Map.of("tool",task.asText(),"arguments",Map.of()));
+                else result=json.writeValueAsString(Map.of("tool",task.path("sampleTables").asInt()>0?"fill_table":"write_section","plan",java.util.List.of("分章编写","双模板交付"),
+                        "arguments",Map.of("section",task.get("section").asInt(),"brief","依照原始要求填写本章")));
+            }else if("reviewer".equals(context.path("role").asText())){
+                for(var tool:input.path("tools"))reviewTools.add(tool.at("/function/name").asText());
+                var issues=json.createArrayNode();
+                for(var field:context.path("fields"))
+                    if(field.path("text").asText().equals("处理用户提交的任务，采用模型 one。"))
+                        issues.addObject().put("ref",field.path("ref").asInt()).put("basisId",1).put("problem","遗漏校验").put("fix","说明校验步骤");
+                result=json.writeValueAsString(Map.of("tool","submit_review","arguments",Map.of("issues",issues)));
+            }else if("repair".equals(context.path("role").asText())){
+                for(var tool:input.path("tools"))repairTools.add(tool.at("/function/name").asText());
+                result=context.path("allFixed").asBoolean()
+                        ?json.writeValueAsString(Map.of("tool","export_docx","arguments",Map.of()))
+                        :json.writeValueAsString(Map.of("tool","repair_text","arguments",Map.of(
+                        "ref",context.at("/issues/0/ref").asInt(),"value","先校验再处理用户提交的任务，采用模型 one。")));
+            }else if(context.has("columns")){
+                var data=context.at("/columns/0").size()==3?java.util.List.of("TestService","run","处理任务"):java.util.List.of("run","名称","结果","报告失败");
+                result=json.writeValueAsString(Map.of("tables",java.util.List.of(Map.of("dataRows",java.util.List.of(data)))));
+            }else if(context.has("items"))result="{\"checks\":[{\"item\":1,\"refs\":[1]}]}";
             else if(context.has("draft"))result="{\"corrections\":[]}";
             else result=switch(context.at("/section/index").asInt()){
                 case 1->"{\"blocks\":[{\"type\":\"table\",\"rows\":[[\"类名\",\"核心方法\",\"职责\"],[\"TestService\",\"run\",\"处理任务\"]]}]}";
@@ -230,7 +254,7 @@ class StudioApplicationTest {
             var original=change(SETTINGS,"PUT",options(json.readTree(get(SETTINGS)),url+"/provider-a/v1","one"),200);
             var template=json.readTree(get("/v1/studio")).at("/templates/0/templateId").asText();
             String path="/v1/report-agent/authoring";
-            var started=change(path,"POST",Map.of("templateId",template,"templateMode","generate","prompt","编写任务设计。",
+            var started=change(path,"POST",Map.of("templateId",template,"templateMode","generate","styleTemplateId","SRS","prompt","编写任务设计。",
                     "documentType","design","clientTurnId","model-switch-test"),202);
             path+="/"+started.get("id").asText();
             assertTrue(first.await(10,java.util.concurrent.TimeUnit.SECONDS));
@@ -239,6 +263,19 @@ class StudioApplicationTest {
             var v=waitForTurn(path);
             assertEquals("ready",v.path("status").asText(),v.path("error").asText());
             assertEquals("one",v.at("/turns/0/model").asText());
+            assertEquals("ReAct",v.at("/turns/0/orchestration").asText());
+            assertTrue(v.at("/turns/0/independentReview/approved").asBoolean());
+            assertEquals("reviewer",v.at("/turns/0/agents/1/role").asText());
+            assertEquals(3,v.at("/turns/0/steps/0/section").asInt());
+            assertEquals("fill_table",v.at("/turns/0/steps/0/tool").asText());
+            assertEquals("repair",v.at("/turns/0/agents/2/role").asText());
+            assertEquals("reviewer",v.at("/turns/0/agents/3/role").asText());
+            assertTrue(reviewTools.contains("submit_review"));
+            assertTrue(java.util.Collections.disjoint(reviewTools,java.util.List.of("repair_text","edit_section","write_section","fill_table","export_docx")));
+            assertEquals(java.util.Set.of("repair_text","export_docx"),java.util.Set.copyOf(repairTools));
+            assertEquals(1,v.at("/verification/independentReview/repairs").asInt());
+            assertEquals(0,v.at("/verification/independentReview/rounds/1/issues").asInt(-1));
+            assertEquals("先校验再处理用户提交的任务，采用模型 one。",v.at("/blocks/1/text").asText());
             assertTrue(calls.size()>=5);
             assertTrue(calls.stream().allMatch("/provider-a/v1/chat/completions one"::equals),calls.toString());
             calls.clear();
@@ -418,19 +455,22 @@ class StudioApplicationTest {
             assertTrue(outline.path("sections").size()>=3);
             assertEquals(0,outline.path("revision").asLong(-1));
             String inspect="/v1/report-agent/authoring/preflight";
-            var before=change(inspect,"POST",Map.of("templateId",template,"templateMode","generate","prompt","填写设计说明。"),200);
+            change(inspect,"POST",Map.of("templateId",template,"templateMode","generate","prompt","缺样式"),422);
+            change("/v1/report-agent/authoring","POST",Map.of("templateMode","generate","styleTemplateId","SRS","prompt","缺内容模板","clientTurnId","no-template-001"),422);
+            change("/v1/report-agent/authoring","POST",Map.of("templateId",template,"templateMode","generate","prompt","缺样式","clientTurnId","no-style-001"),422);
+            var before=change(inspect,"POST",Map.of("templateId",template,"templateMode","generate","styleTemplateId","SRS","prompt","填写设计说明。"),200);
             assertTrue(before.get("ready").asBoolean());
             assertEquals(2,before.path("tableCount").asInt());
             assertEquals(3,before.path("writeCount").asInt());
             assertEquals(1,before.get("requirements").size());
-            var missing=change(inspect,"POST",Map.of("templateId",template,"templateMode","generate","prompt","请根据我选择的参考资料填写。"),200);
+            var missing=change(inspect,"POST",Map.of("templateId",template,"templateMode","generate","styleTemplateId","SRS","prompt","请根据我选择的参考资料填写。"),200);
             assertTrue(missing.get("ready").asBoolean());
             assertTrue(missing.get("issues").toString().contains("尚未选择资料"));
             assertFalse(before.get("issues").toString().contains("尚未选择资料"));
-            var incomplete=change(inspect,"POST",Map.of("templateId",template,"templateMode","generate","prompt"," "),200);
+            var incomplete=change(inspect,"POST",Map.of("templateId",template,"templateMode","generate","styleTemplateId","SRS","prompt"," "),200);
             assertFalse(incomplete.path("ready").asBoolean(true));
             assertFalse(incomplete.path("issues").isEmpty());
-            change(inspect,"POST",Map.of("templateId",template,"templateMode","generate","templateRevision",7),409);
+            change(inspect,"POST",Map.of("templateId",template,"templateMode","generate","styleTemplateId","SRS","templateRevision",7),409);
             change("/v1/report-agent/authoring","POST",Map.of("templateId",template,"templateMode","edit",
                     "clientTurnId","test-stale-outline","templateRevision",1,"prompt","改写第一章"),409);
             var upload=HttpRequest.newBuilder(URI.create(base+"/v1/report-agent/materials?filename=sample.txt"))

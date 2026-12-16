@@ -41,9 +41,14 @@ public final class AgentReports {
 
     public AgentReports(Path root, WordWorkspaceStore store, FileWordFormatTemplates styles, FileWordContentTemplates contents,
                         StructuredAiClient model, String documentLibraryUrl) {
+        this(root,store,styles,contents,model,documentLibraryUrl,false);
+    }
+
+    public AgentReports(Path root, WordWorkspaceStore store, FileWordFormatTemplates styles, FileWordContentTemplates contents,
+                        StructuredAiClient model,String documentLibraryUrl,boolean agentScopeStudio) {
         this.root=root;this.store=store;this.styles=styles;this.contents=contents;this.model=model;
         this.library=new ReportDocumentLibrary(documentLibraryUrl);
-        this.authoring=new SrsAuthoring(root.resolve("authoring"),store,styles,model,contents);
+        this.authoring=new SrsAuthoring(root.resolve("authoring"),store,styles,model,contents,agentScopeStudio);
     }
 
     public ObjectNode upload(String name,byte[] bytes) throws IOException {

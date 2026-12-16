@@ -101,7 +101,7 @@ def upload_check():
     outline = call(API + "/templates/" + template["templateId"] + "/outline")["sections"]
     assert len(outline) == 3
     pending = wait(call(API, {
-        "documentType": "report", "templateMode": "edit", "templateId": template["templateId"],
+        "documentType": "report", "templateMode": "edit", "styleTemplateId": "SRS", "templateId": template["templateId"],
         "targetId": outline[1]["id"], "referenceId": outline[0]["id"],
         "prompt": "类设计章表前的文字与概述重复。请删除类设计章表前的说明段落，只保留该章标题和完整的类设计表。"
     }), "pending")
@@ -134,7 +134,7 @@ def analysis_check():
     template = next(t["templateId"] for t in info["templates"] if t["kind"] == "analysis")
     prompt = ("分析线上商店两个月的经营表现。4 月访问 8,000 次、订单 320 笔、收入 48,000 元。"
               "5 月访问 10,000 次、订单 450 笔、收入 72,000 元。比较转化率、客单价和收入变化，给出有数据依据的建议，避免推断因果。")
-    draft = wait(call(API, {"documentType": "report", "templateMode": "generate", "templateId": template,
+    draft = wait(call(API, {"documentType": "report", "templateMode": "generate", "styleTemplateId": "SRS", "templateId": template,
                             "prompt": prompt}), "ready")
     path = API + "/" + draft["id"] + "/versions/" + draft["currentVersion"]
     word = call(path + "/document.docx", binary=True)
@@ -143,15 +143,29 @@ def analysis_check():
         tree = ET.fromstring(doc.read("word/document.xml"))
         text = "".join(t.text or "" for t in tree.findall(".//{*}t")).replace(" ", "").replace(",", "")
         print(text)
-        assert not re.search(r"(?:19|20)\d\d年|后台访问记录|订单系统", text)
+        assert not re.search(r"(?:19|20)\d\d年|后台访问记录|订单系统|运营记录|运营统计系统|访问和销售记录", text)
         for value in ("48000", "72000", "150", "160", "4.5"):
             assert value in text
     assert draft["verification"]["tables"] == 1
+    assert draft["verification"]["independentReview"]["approved"]
+    assert next(c for c in call(path + "/quality")["checks"] if c["key"] == "sources")["status"] != "review"
+    (output / "analysis.pdf").write_bytes(call(path + "/preview.pdf", binary=True))
+    (output / "analysis.json").write_text(json.dumps(dict(turn=draft["turns"][-1], model=info["model"],
+        quality=call(path + "/quality")), ensure_ascii=False, indent=2))
     print("PASS", base + "/?id=" + draft["id"])
 
 
 def inspect_delivery(state, source):
     version = state["currentVersion"]
+    turn = next(t for t in reversed(state["turns"]) if t.get("orchestration") == "ReAct")
+    assert turn["runtime"] == "AgentScope" and turn["independentReview"]["approved"]
+    assert state["verification"]["independentReview"] == turn["independentReview"]
+    assert state["verification"]["styleTemplateId"] and state["verification"]["styleSha256"]
+    assert all(a["completed"] for a in turn["agents"])
+    assert {"author", "reviewer"}.issubset({a["role"] for a in turn["agents"]})
+    (output / (version + "-agents.json")).write_text(json.dumps(
+        {k: turn[k] for k in ("runtime", "orchestration", "agents", "steps", "independentReview")},
+        ensure_ascii=False, indent=2))
     base_path = API + "/" + state["id"] + "/versions/" + version
     quality = call(base_path + "/quality")
     assert quality["status"] in ("ready", "review") and quality["version"] == version
@@ -199,9 +213,14 @@ def chapter_check(initial, source, info):
     assert pending["pending"]["targetId"] == target
     assert pending["pending"]["blocks"][:start+1] == initial["blocks"][:start+1]
     assert [b["type"] for b in pending["pending"]["blocks"][start+1:]] == ["table"]
-    assert "NOT_OWNER" in json.dumps(pending["pending"]["blocks"][start+1:])
+    rows = pending["pending"]["blocks"][start+1]["rows"]
+    assert len(rows) == 3 and rows[0] == initial["blocks"][start+1]["rows"][0], rows
+    by_name = {r[0].strip(): r for r in rows[1:]}
+    assert set(by_name) == {"createBooking", "cancelBooking"}, rows
+    assert "NOT_OWNER" in by_name["cancelBooking"][-1] and "NOT_OWNER" not in str(by_name["createBooking"]), rows
+    assert "发起人" in by_name["cancelBooking"][-1], rows
     assert pending["turns"][-1]["runtime"] == "AgentScope"
-    assert any(step["tool"] == "重新生成章节" for step in pending["turns"][-1]["steps"])
+    assert any(step["tool"] in ("write_section", "fill_table") for step in pending["turns"][-1]["steps"])
     updated = wait(call(doc + "/actions", {"action": "apply", "proposalId": pending["pending"]["id"],
                    "expectedRevision": pending["revision"]}), "ready")
     assert updated["currentVersion"] == "V0.1" and updated["blocks"] == pending["pending"]["blocks"]
@@ -209,7 +228,11 @@ def chapter_check(initial, source, info):
     assert (output / "V0.0.docx").read_bytes() == call(doc + "/versions/V0.0/document.docx", binary=True)
     assert call(doc + "/versions/V0.0/sources") == links
     with ZipFile(output / "V0.1.docx") as word:
-        assert b"NOT_OWNER" in word.read("word/document.xml")
+        body = ET.fromstring(word.read("word/document.xml"))
+        records = ["".join(t.text or "" for t in row.findall(".//{*}t"))
+                   for row in body.findall(".//{*}tbl")[-1].findall("./{*}tr")]
+        assert any("cancelBooking" in r and "NOT_OWNER" in r for r in records), records
+        assert all("NOT_OWNER" not in r for r in records if "createBooking" in r), records
     result = dict(model=info["model"], runtime=info["runtime"], id=initial["id"], versions=updated["versions"],
                   before=before, after=after, steps=pending["turns"][-1]["steps"], unchangedOtherChapters=True,
                   originalPreserved=True, linksBefore=len(links["links"]), linksAfter=len(new_links["links"]))
@@ -220,7 +243,101 @@ def chapter_check(initial, source, info):
     print("PASS", updated["id"], "regeneration, source quotes and export review")
 
 
+def repair_check():
+    """A known wrong sentence is inserted by the literal edit tool. No review responses are stubbed."""
+    info = call("/v1/studio")
+    assert info["runtime"] == "AgentScope"
+    raw = (output / "V0.0.docx").read_bytes()
+    item = call("/v1/word-content-templates/import?fileName=" + quote("会议室设计复核.docx"), raw)
+    template = item["templateId"]
+    outline = call(API + "/templates/" + template + "/outline")["sections"]
+    material = call("/v1/report-agent/materials?filename=" + quote("预约权限规则.txt"), SOURCE.encode())
+    wrong = "所有用户均可取消他人发起的预约。"
+    payload = {"templateMode": "edit", "documentType": "design", "templateId": template,
+               "targetId": outline[0]["id"], "styleTemplateId": "SRS", "materialIds": [material["id"]],
+               "prompt": "追加一段“" + wrong + "”"}
+    pending = wait(call(API, payload), "pending")
+    doc = API + "/" + pending["id"]
+    turn = pending["turns"][-1]
+    audit = turn["independentReview"]
+    print("REVIEW", audit, flush=True)
+    assert audit["approved"] and audit["repairs"] >= 1 and len(audit["rounds"]) >= 2
+    assert audit["rounds"][0]["issues"] and audit["rounds"][-1]["issues"] == 0
+    finding = audit["rounds"][0]["findings"][0]
+    assert finding["quote"] in wrong and finding["basis"] in SOURCE
+    assert [a["role"] for a in turn["agents"]][:4] == ["author", "reviewer", "repair", "reviewer"]
+    assert all(a["completed"] for a in turn["agents"])
+    assert pending["currentVersion"] == "V0.0" and len(pending["versions"]) == 1
+    original = call(doc + "/versions/V0.0/document.docx", binary=True)
+    assert original == raw
+    amended = pending["pending"]["blocks"]
+    old = pending["blocks"]
+    next_id = outline[1]["id"]
+    def suffix(blocks):
+        return blocks[next(i for i,b in enumerate(blocks) if b["id"]==next_id):]
+    assert suffix(amended) == suffix(old)
+    additions = [b["text"] for b in amended if b not in old and b.get("type")=="paragraph"]
+    assert len(additions)==1 and "发起人" in additions[0] and wrong not in additions[0]
+    assert re.search(r"仅|只有|只允许|只限|必须|无权|不可", additions[0]), additions
+    updated = call(doc + "/actions", {"action":"apply", "proposalId":pending["pending"]["id"],
+                                      "expectedRevision": pending["revision"]})
+    assert updated["currentVersion"]=="V0.1"
+    assert call(doc + "/versions/V0.0/document.docx",binary=True)==original
+    version = doc + "/versions/V0.1/"
+    quality = call(version + "quality")
+    data = call(version + "document.docx",binary=True)
+    assert b64encode(sha256(data).digest()).decode()==quality["sha256"]
+    with ZipFile(BytesIO(data)) as word:
+        root = ET.fromstring(word.read("word/document.xml"))
+        text = "".join(t.text or "" for t in root.findall(".//{*}t"))
+        assert additions[0] in text and wrong not in text
+    (output/"repaired.docx").write_bytes(data)
+    (output/"repaired.pdf").write_bytes(call(version+"preview.pdf",binary=True))
+    (output/"repair.json").write_text(json.dumps(dict(model=info["model"],runtime=info["runtime"],before=wrong,
+        after=additions[0],agents=turn["agents"],review=audit,steps=turn["steps"],quality=quality,
+        originalPreserved=True,unchangedOtherChapters=True),ensure_ascii=False,indent=2))
+    print("PASS", pending["id"], "independent review, repair and re-review")
+
+def delete_check():
+    """Remove just the paragraph appended by repair-check, preserving the imported artifact."""
+    repair = json.loads((output / "repair.json").read_text())
+    source = (output / "repaired.docx").read_bytes()
+    template = call("/v1/word-content-templates/import?fileName=" + quote("预约规则删改.docx"), source)
+    outline = call(API + "/templates/" + template["templateId"] + "/outline")["sections"]
+    pending = wait(call(API, {
+        "templateMode": "edit", "styleTemplateId": "SRS", "templateId": template["templateId"],
+        "targetId": outline[0]["id"], "referenceId": outline[1]["id"],
+        "prompt": "删除段落“" + repair["after"] + "”"
+    }), "pending")
+    doc = API + "/" + pending["id"]
+    original = pending["blocks"]
+    expected = [b for b in original if b.get("text") != repair["after"]]
+    assert len(expected) == len(original) - 1 and expected == pending["pending"]["blocks"]
+    turn = pending["turns"][-1]
+    assert turn["independentReview"]["approved"] and any(s["tool"] == "delete_content" for s in turn["steps"])
+    assert turn["independentReview"]["scopeReviews"][0]["approved"]
+    assert pending["currentVersion"] == "V0.0" and len(pending["versions"]) == 1
+    saved = call(doc + "/actions", {"action": "apply", "proposalId": pending["pending"]["id"],
+                                     "expectedRevision": pending["revision"]})
+    assert saved["blocks"] == expected and saved["currentVersion"] == "V0.1"
+    assert call(doc + "/versions/V0.0/document.docx", binary=True) == source
+    data = call(doc + "/versions/V0.1/document.docx", binary=True)
+    with ZipFile(BytesIO(data)) as word:
+        tree = ET.fromstring(word.read("word/document.xml"))
+        assert all("".join(t.text or "" for t in p.findall(".//{*}t")) != repair["after"]
+                   for p in tree.findall(".//{*}p"))
+        assert len(tree.findall(".//{*}tbl")) == 2
+    (output / "deleted.docx").write_bytes(data)
+    (output / "delete.json").write_text(json.dumps(dict(turn=turn, quality=call(doc + "/versions/V0.1/quality"),
+        originalPreserved=True, unchangedOtherChapters=True), ensure_ascii=False, indent=2))
+    print("PASS", pending["id"], "scoped deletion, preservation and review")
+
+
 def run():
+    if args.delete_check:
+        return delete_check()
+    if args.repair_check:
+        return repair_check()
     if args.analysis_check:
         return analysis_check()
     if args.upload_check:
@@ -248,7 +365,7 @@ def run():
             assert call(path + "/preview.pdf?revision=2", binary=True).startswith(b"%PDF")
             assert call(path + "/source", binary=True) == original
         material = call("/v1/report-agent/materials?filename=" + quote("会议室预约规则.txt"), SOURCE.encode())
-        payload = {"documentType": "design", "templateMode": "generate", "templateId": template,
+        payload = {"documentType": "design", "templateMode": "generate", "styleTemplateId": "SRS", "templateId": template,
                    "materialIds": [material["id"]], "prompt": PROMPT}
         if args.visual_check and not args.chapter_check:
             payload["prompt"] += "第二章和第三章只填表，省去表格之外的说明。"
@@ -303,6 +420,8 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--port", type=int, default=18149)
     parser.add_argument("--analysis-check", action="store_true", help="verify prompt-only generation and numeric evidence")
+    parser.add_argument("--repair-check", action="store_true", help="verify correction of a deliberately conflicting sentence in V0.0")
+    parser.add_argument("--delete-check", action="store_true", help="delete only the corrected paragraph from the repair-check test file")
     parser.add_argument("--upload-check", action="store_true", help="upload the generated demo V0.1 and verify scoped deletion")
     parser.add_argument("--style-check", action="store_true", help="create a custom style and verify both exports")
     parser.add_argument("--chapter-check", action="store_true", help="verify chapter regeneration, source quotes and downloads")

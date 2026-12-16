@@ -2,8 +2,8 @@ package cn.bugstack.application.ai;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.networknt.schema.JsonSchemaFactory;
-import com.networknt.schema.SpecVersion;
+import com.networknt.schema.SchemaRegistry;
+import com.networknt.schema.SpecificationVersion;
 import org.junit.jupiter.api.Test;
 
 import java.util.Iterator;
@@ -29,7 +29,7 @@ class ClassPathAiOutputSchemaProviderTest {
                 + "\"nodes\":[{\"id\":\"s\",\"label\":\"开始\",\"type\":\"START\"}],\"edges\":[]}}]}]}" );
 
         assertFalse(hasExternalReference(schema));
-        assertTrue(JsonSchemaFactory.getInstance(SpecVersion.VersionFlag.V202012)
+        assertTrue(SchemaRegistry.withDefaultDialect(SpecificationVersion.DRAFT_2020_12)
                 .getSchema(schema).validate(document).isEmpty());
     }
 

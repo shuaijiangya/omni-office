@@ -11,15 +11,15 @@
 scripts/run-report-studio.sh
 ```
 
-自由撰写、语义定位和自然语言改写沿用[现有模型配置](../src/main/java/cn/bugstack/application/external/http/McpHttpServerMain.java)。启动前设置 `OMNI_OFFICE_OLLAMA_MODEL`，或设置 `OMNI_OFFICE_OPENAI_MODEL` 及对应的接口和密钥。模型会收到提示词、选定材料的节选和相关模板内容。使用外部模型前请核对材料的可发送范围。
+在[工作台模型设置](report-studio.md#切换生成模型)中选择支持工具调用的模型。一次任务中的主编、审查和修复使用同一份模型配置快照，每个 Agent 各有自己的对话和工具权限。外部模型会收到提示词、所选材料节选和处理所需的正文，请核对可发送范围。
 
 | 操作 | 工作台行为 |
 | --- | --- |
 | 按模板生成 | 选择或上传含 Word 标题的 DOCX。逐章撰写，普通表保持原表头，分组表按样例行复用合并单元格与格式。章节按原顺序合并。 |
 | 只修改指定章节 | 选择修改范围，也可以用提示词定位。可额外选择一个不重叠的只读参考章节。原文存入 V0.0，提案确认后才创建 V0.1。放弃提案不会改变原稿。 |
-| 按附录 J 生成 | 仅供符合附录 J 结构的需求规格说明使用。继续走原有专用导出流程。 |
+| 按章重新生成 | 在现有报告内选择一章。由主编按原样表重写，完成自动审查后先预览差异，确认后保存版本。 |
 
-选择目标章节后，精确指令如 `追加一段“异常时保留原始记录。”`、`删除段落“旧版说明。”` 和 `将段落“旧版说明。”改为“新版说明。”` 可在本地完成。删除和替换需要该范围内的完整段落唯一匹配。无匹配或存在同名歧义时，系统保留原稿。
+选择目标章节后，精确指令如 `追加一段“异常时保留原始记录。”`、`删除段落“旧版说明。”` 和 `将段落“旧版说明。”改为“新版说明。”` 由本地工具执行。主编规划和独立审查仍会调用模型。删除和替换需要该范围内的完整段落唯一匹配。无匹配或存在同名歧义时，系统保留原稿。
 
 ### 模板和成品校验
 
@@ -33,13 +33,14 @@ scripts/run-report-studio.sh
 
 调用 `POST /v1/word-content-templates/import?fileName=...` 上传 DOCX，或从 `GET /v1/word-content-templates` 选取 `templateId`。调用 `GET /v1/report-agent/authoring/templates/{templateId}/outline` 获取标题和稳定的章节 ID。用 `POST /v1/report-agent/authoring` 创建对话。每次新操作分配新的 `clientTurnId`，重试同一个请求时使用相同值。
 
-可先用相同的输入请求 `POST /v1/report-agent/authoring/preflight`，省略 `clientTurnId`，明确指定 `templateMode` 为 `generate` 或 `edit`。这个[本地检查](../src/main/java/cn/bugstack/application/reportagent/ReportPreflight.java)复用创建流程的模板识别、样式解析、章节范围和资料摘录规则。返回的 `ready` 表示输入符合提交条件，模型配置需要单独检查。提交时带回 `templateRevision`，搭配样式模板时同时带回 `styleTemplateRevision`，包括数值为 0 的版本。遇到 HTTP 409 时应重新获取模板并核对输入。
+可先用相同的输入请求 `POST /v1/report-agent/authoring/preflight`，省略 `clientTurnId`，明确指定 `templateMode` 为 `generate` 或 `edit`。这个[本地检查](../src/main/java/cn/bugstack/application/reportagent/ReportPreflight.java)复用创建流程的模板识别、样式解析、章节范围和资料摘录规则。返回的 `ready` 表示输入符合提交条件，模型配置需要单独检查。提交时带回 `templateRevision`，同时带回 `styleTemplateRevision`，包括数值为 0 的版本。遇到 HTTP 409 时应重新获取模板并核对输入。
 
 ```json
 {
   "documentType": "design",
   "templateMode": "generate",
   "templateId": "<文档库模板 ID>",
+  "styleTemplateId": "SRS",
   "prompt": "说明材料上传、校验和回执查询的设计，按样表填写类、方法及输入输出。",
   "clientTurnId": "draft-example-001"
 }
@@ -84,12 +85,13 @@ scripts/run-report-studio.sh
 
 ## 如何跟读一次生成
 
-1. [SrsAuthoring](../src/main/java/cn/bugstack/application/reportagent/SrsAuthoring.java) 创建对话，验证请求编号，冻结所选材料的文字和表格节选，登记异步任务。数据库使用既有 WordWorkspaceStore 接口。实际 Word 文件保存在服务端，每版附带 SHA-256。
-2. [WordReportAgent](../src/main/java/cn/bugstack/application/reportagent/WordReportAgent.java) 注册工具。每步结束后，next 检查任务类型、已写章节、上一步校验结果和剩余任务。自动大纲与附录 J 每轮最多 25 步、6 分钟。原生模板按块数计算步数上限，最长 30 分钟。模型请求带剩余时间。取消是协作式的，旧请求可能稍后才结束，版本比较能阻止它覆盖新状态。
-3. 需求规格说明在未指定通用模板模式时走已有 SrsEdits 或 SrsTemplateDraft。选择附录 J 模式时由 SrsTemplateWord 保留原生章节、样表和编号。设计说明、通用报告走 [WordDraft](../src/main/java/cn/bugstack/application/reportagent/WordDraft.java)，按大纲逐章生成，校验段落、表格行列数一致性和材料编号。结构错误反馈给模型重试一次。检查点只保存通过校验的章节。失败后点「重试本轮」继续，重新发新要求则重新起草。
-4. 带材料的设计说明、通用报告会复核正文中的事实陈述。修正片段必须能唯一匹配，禁止改动表格、标题和材料索引。工作台还会把部分找不到原文的结论用语列入「内容核对」。这些提示不证明事实真伪，数字、来源和可行性仍需人工复核。
-5. [WordIntent](../src/main/java/cn/bugstack/application/reportagent/WordIntent.java) 用当前目录和上次确认的位置定位编辑意图。明确选择的章节优先。范围限定时，编辑模型收到该节及下属内容块、用户指定的只读参考和材料节选，服务端验证原始块 ID 和修改后范围外的内容。新增附录 J 能力需求走专门工具，相关检验与追踪一并列入提案。只读查询或目标不明时保留工作稿。
-6. 工作台显示实际工具名、执行用时、结果和拒绝原因。提案经确认后写入新版本。手工修改可单独存版。历史恢复也创建新版本。[AgentWord](../src/main/java/cn/bugstack/application/reportagent/AgentWord.java) 渲染内置样式、原生表格、目录域和分节页码。
+1. [SrsAuthoring](../src/main/java/cn/bugstack/application/reportagent/SrsAuthoring.java) 按请求编号去重，冻结内容模板 DOCX、样式规则、参考资料节选和模型设置。新建工作台任务必须同时指定内容模板和样式模板。内容或样式版本在预检后变动会拒绝提交。
+2. [OfficeReAct](../agentscope-report/src/main/java/cn/bugstack/agentscope/OfficeReAct.java) 为本轮角色新建 AgentScope ReActAgent 和 Toolkit。主编列出任务，依据工具返回结果选择下一次调用、章节和写作要求。模型只能从本次授权的工具中选择。每个调用的参数都经过 JSON Schema 校验。
+3. [ReportMission](../src/main/java/cn/bugstack/application/reportagent/ReportMission.java) 把 Omni Office 的模板检查、章节读取、资料搜索、填表、撰写、局部修改、比对、排版和候选稿导出注册为工具。主编可先写后面的章节，底座按模板顺序合并，保留标题和普通表头。局部修改由 [WordIntent](../src/main/java/cn/bugstack/application/reportagent/WordIntent.java) 限定范围，指定的参考章节只读。
+4. [IndependentReview](../src/main/java/cn/bugstack/application/reportagent/IndependentReview.java) 为本批可修改的段落和单元格编号。审查 Agent 可读稿、查资料和提交审查结果，没有修改权限。审查员通过编号选择有问题的现稿和依据，服务器从快照定位原文，保存原因与建议。对于删除操作，审查员单独核对删除范围。修复 Agent 只能改本轮标记的位置。每次修复后重新渲染、回读并创建新的审查 Agent。最多修复两轮，仍有问题则保留原稿和失败记录。
+5. 保存前核对审查通过的候选稿摘要、冻结模板摘要和导出内容。改写已有章节需要用户确认。查看对话的 `agents`、`steps` 和 `independentReview` 可以核对计划、工具调用和修复前后文本。导出清单独立检查待确认信息、来源与排版风险。模型审查通过后仍可能存在需人工核对的项目。
+
+工作台的模板写作最长 30 分钟，工具有调用上限。取消或失败时保留已校验的章节检查点。手工编辑、版本恢复和单独发起的业务核对有各自的操作记录，只有内容摘要符合本次自动审查结果的版本才附带这份审查记录。
 
 ## 接口
 
@@ -112,20 +114,23 @@ scripts/run-report-studio.sh
 ```json
 {
   "clientTurnId": "sample-design-001",
+  "templateMode": "generate",
+  "templateId": "<内容模板 ID>",
+  "styleTemplateId": "SRS",
   "documentType": "design",
   "prompt": "为数据管理平台编写软件设计说明，覆盖用户管理、数据采集、指标管理。按总体设计、模块类设计、内部接口三章组织，后两章各用一张表。",
   "materialIds": []
 }
 ```
 
-新对话使用新的 clientTurnId。重发同一个请求可复用原编号。文档类型为 srs、design、report。省略类型的旧 API 调用沿用原有需求规格说明策略。设计说明与通用报告目前使用内置样式，首轮规划 2 至 8 个一级章，后续可增加子节。每份材料最多读取 6000 字的文字与表格，最多选 6 份，图片不做 OCR。选择材料后对应节选会提供给已配置的模型。
+新对话使用新的 clientTurnId。重发同一个请求可复用原编号。文档类型为 srs、design、report。章节由选中的内容模板决定。每份材料最多读取 6000 字的文字与表格，最多选 6 份，图片不做 OCR。选择材料后对应节选会提供给已配置的模型。
 
 ## 验收用例
 
 | 用例 | 应看到的结果 |
 | --- | --- |
 | 模型漏表、未知材料、工具异常、服务重启 | 拒绝不合格章节，未完成前不发布版本。重试保留合格章节 |
-| 口语化新增“数据管理”模块 | 在附录 J 的 3.2 下按顺序编号，绑定原样表并更新检验和追踪 |
+| 新增业务规则与参考资料明确冲突 | 独立审查给出依据，仅修复对应字段，复审后供用户检查 |
 | 指定范围后模型请求修改另一章 | 拒绝越界操作，保留原工作稿 |
 | 正文使用无依据的结论 | 触发材料复核，部分结论用语可从内容核对定位到段落 |
 | 末段接近页底 | 最后正文之后不会多写一个空段落，表格结尾保留必要段落 |

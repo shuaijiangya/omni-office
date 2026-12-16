@@ -1,9 +1,8 @@
 package cn.bugstack.application.completion;
 
 import com.fasterxml.jackson.databind.JsonNode;
-import com.networknt.schema.JsonSchemaFactory;
-import com.networknt.schema.SpecVersion;
-import com.networknt.schema.ValidationMessage;
+import com.networknt.schema.SchemaRegistry;
+import com.networknt.schema.SpecificationVersion;
 
 import java.util.ArrayList;
 import java.util.Collection;
@@ -18,7 +17,7 @@ public final class DocumentCompletionFunctionRegistry {
 
     private static final Pattern SAFE_NAME = Pattern.compile("[A-Za-z][A-Za-z0-9_.-]{0,127}");
     private final Map<String, DocumentCompletionFunction> functions = new LinkedHashMap<>();
-    private final JsonSchemaFactory schemaFactory = JsonSchemaFactory.getInstance(SpecVersion.VersionFlag.V202012);
+    private final SchemaRegistry schemaFactory = SchemaRegistry.withDefaultDialect(SpecificationVersion.DRAFT_2020_12);
 
     /** 注册一个业务数据函数。 */
     public DocumentCompletionFunctionRegistry register(DocumentCompletionFunction function) {
@@ -47,7 +46,7 @@ public final class DocumentCompletionFunctionRegistry {
         if (arguments == null || !arguments.isObject()) {
             throw new IllegalArgumentException("completion function arguments must be an object: " + name);
         }
-        java.util.Set<ValidationMessage> violations = schemaFactory.getSchema(function.inputSchema())
+        java.util.List<com.networknt.schema.Error> violations = schemaFactory.getSchema(function.inputSchema())
                 .validate(arguments);
         if (!violations.isEmpty()) {
             throw new IllegalArgumentException("completion function arguments violate schema: " + name

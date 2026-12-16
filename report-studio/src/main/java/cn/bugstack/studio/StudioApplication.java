@@ -36,7 +36,7 @@ public class StudioApplication {
         var templates=new FileWordContentTemplates(root.resolve("word-content-templates"),client,store);
         var styleRoot=root.resolve("word-style-templates");
         var styles=new FileWordFormatTemplates(styleRoot,styleRoot,store,store);
-        var reports=new AgentReports(root.resolve("agent"),store,styles,templates,models,null);
+        var reports=new AgentReports(root.resolve("agent"),store,styles,templates,models,null,true);
         String runtime=WordAgentRuntime.load().name();
         if(!"AgentScope".equals(runtime))throw new IllegalStateException("工作台需要 AgentScope 执行器");
         return new Workspace(reports,templates,styles,models,runtime);

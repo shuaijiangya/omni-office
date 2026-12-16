@@ -128,6 +128,28 @@ class OpenAiCompatibleStructuredAiClientTest {
                 () -> client(null, URI.create("http://127.0.0.1:11434/api/chat")));
     }
 
+    @Test void sendsOneNativeToolAndExtractsOnlyStructuredArguments() throws Exception {
+        var context=mapper.createObjectNode().put("instruction","读取第二章");
+        context.putArray("plan");
+        context.putArray("tools").addObject().put("name","read_section").put("description","读章节")
+                .putObject("parameters").put("type","object").putObject("properties").putObject("section").put("type","integer");
+        var fn=mapper.createObjectNode().put("name","read_section").put("arguments","{\"section\":2,\"taskPlan\":[\"读章节\"]}");
+        var response=mapper.createObjectNode();
+        response.putArray("choices").addObject().putObject("message").putArray("tool_calls").addObject().set("function",fn);
+        responseBody=response.toString();
+        var input=StructuredAiRequest.jsonMessage("word_agent_author","选择工具","读取第二章",context,
+                mapper.createObjectNode().put("type","object"),1,java.util.List.of(),Duration.ofSeconds(10));
+        var answer=mapper.readTree(client("test",baseUrl()).generateJson(input));
+        var sent=mapper.readTree(requestBody.get());
+        assertEquals("read_section",sent.at("/tools/0/function/name").asText());
+        assertEquals("required",sent.path("tool_choice").asText());
+        assertFalse(sent.path("parallel_tool_calls").asBoolean(true));
+        assertFalse(sent.has("response_format"));
+        assertEquals("读章节",answer.at("/plan/0").asText());
+        assertEquals(2,answer.at("/arguments/section").asInt());
+        assertFalse(answer.path("arguments").has("taskPlan"));
+    }
+
     private OpenAiCompatibleStructuredAiClient client(String apiKey, URI endpoint) {
         return new OpenAiCompatibleStructuredAiClient(endpoint, "demo-model", apiKey,
                 Duration.ofSeconds(10), 0.1D, HttpClient.newHttpClient(), mapper);

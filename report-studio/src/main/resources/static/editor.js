@@ -216,13 +216,40 @@ function select(key) {
   if(page==='versions') versions()
   if(page==='check') checks(viewed||state)
 }
+const capabilityNames={
+  inspect_template:'读取双模板',read_section:'读取章节',read_table:'读取样表',search_material:'检索参考资料',
+  write_section:'撰写章节',fill_table:'填充表格',edit_section:'修改章节',delete_content:'删除内容',
+  apply_style_template:'应用样式模板',compare_versions:'比较版本',validate_document:'校验文档',render_preview:'渲染预览',
+  export_docx:'导出并回读候选稿',submit_review:'独立审查',review_scope:'核对增删范围',repair_text:'自动修复'
+}
+function stepLabel(step) {
+  const role={author:'主编',reviewer:'审查',repair:'修复'}[step.agent]
+  return [role,capabilityNames[step.tool]||step.tool,step.section?'第 '+step.section+' 节':''].filter(Boolean).join(' · ')
+}
+function reviewDetails(turn){
+  const review=turn.independentReview
+  const box=el('details',null,'steps')
+  const rounds=review.rounds||[]
+  box.append(el('summary',(review.approved?'独立审查通过':'需复核')+' · '+rounds.length+' 轮 · 修复 '+review.repairs+' 处'))
+  for(const check of review.scopeReviews||[])box.append(el("p","范围审查　"+check.note))
+  for(const round of rounds){
+    box.append(el('p','第 '+round.round+' 轮核对 '+round.checkedFields+' 处内容，发现 '+round.issues+' 项问题。'))
+    for(const issue of round.findings||[]){
+      box.append(el('p',issue.problem+'　'+issue.fix))
+      if(issue.basis)box.append(el('small','原文依据　'+issue.basis))
+      const patch=review.corrections?.find(c=>c.round===round.round && c.ref===issue.ref)
+      if(patch)box.append(el('small',patch.section+'　'+patch.before+' → '+patch.after))
+    }
+  }
+  return box
+}
 function steps(list,active=false) {
   const wrap=el(active?'div':'details',null,'steps')
   if (!active) wrap.append(el('summary','执行记录 · '+list.length+' 步'))
   for (const step of list) {
     const row=el('div',null,'step')
     const text=el('div')
-    text.append(el('strong',step.tool))
+    text.append(el('strong',stepLabel(step)))
     if (step.summary) text.append(el('small',step.summary))
     row.append(step.phase==='STARTED'?spinner():icon(step.phase==='SUCCEEDED'?'check':'alert'),text)
     wrap.append(row)
@@ -258,6 +285,14 @@ function talk() {
       if(turn.version) label.append(el('small',turn.version))
       item.append(label,el('p',turn.answer))
       if(turn.model)item.append(el('small',turn.model,'turnModel'))
+      const plan=turn.agents?.find(a=>a.role==='author')?.plan
+      if(plan?.length){
+        const tasks=el('details',null,'steps')
+        tasks.append(el('summary','本轮计划 · '+plan.length+' 项'))
+        plan.forEach((task,i)=>tasks.append(el('p',(i+1)+'. '+task)))
+        item.append(tasks)
+      }
+      if(turn.independentReview)item.append(reviewDetails(turn))
       if(turn.steps?.length) item.append(steps(turn.steps))
       if(turn.changes?.length) item.append(changes(turn.changes))
       if(turn.version && turn.version===state.verification?.version && !state.dirty)
@@ -266,7 +301,7 @@ function talk() {
     panel.append(item)
   }
   if (running()) {
-    const label=el('h3',state.activeSteps?.at(-1)?.tool||'正在处理','agentName')
+    const label=el('h3',state.activeSteps?.length?stepLabel(state.activeSteps.at(-1)):'正在处理','agentName')
     label.prepend(spinner())
     panel.append(label,steps(state.activeSteps||[],true),btn('停止本轮',()=>send('cancel'),'link'))
   }

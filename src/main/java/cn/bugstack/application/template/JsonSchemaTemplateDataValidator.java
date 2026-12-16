@@ -1,27 +1,25 @@
 package cn.bugstack.application.template;
 
 import com.fasterxml.jackson.databind.JsonNode;
-import com.networknt.schema.JsonSchema;
-import com.networknt.schema.JsonSchemaFactory;
-import com.networknt.schema.SpecVersion;
-import com.networknt.schema.ValidationMessage;
+import com.networknt.schema.Schema;
+import com.networknt.schema.SchemaRegistry;
+import com.networknt.schema.SpecificationVersion;
 
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
-import java.util.Set;
 
 /** 基于 JSON Schema draft 2020-12 的模板数据校验器。 */
 public final class JsonSchemaTemplateDataValidator implements TemplateDataValidator {
 
-    private final JsonSchemaFactory schemaFactory;
+    private final SchemaRegistry schemaFactory;
 
     public JsonSchemaTemplateDataValidator() {
-        this(JsonSchemaFactory.getInstance(SpecVersion.VersionFlag.V202012));
+        this(SchemaRegistry.withDefaultDialect(SpecificationVersion.DRAFT_2020_12));
     }
 
-    public JsonSchemaTemplateDataValidator(JsonSchemaFactory schemaFactory) {
+    public JsonSchemaTemplateDataValidator(SchemaRegistry schemaFactory) {
         if (schemaFactory == null) {
             throw new IllegalArgumentException("json schema factory must not be null");
         }
@@ -41,11 +39,11 @@ public final class JsonSchemaTemplateDataValidator implements TemplateDataValida
             return errors;
         }
         try {
-            JsonSchema schema = schemaFactory.getSchema(schemaNode);
-            Set<ValidationMessage> messages = schema.validate(data);
+            Schema schema = schemaFactory.getSchema(schemaNode);
+            List<com.networknt.schema.Error> messages = schema.validate(data);
             messages.stream()
                     .sorted(Comparator.comparing(message -> message.getInstanceLocation().toString()
-                            + "|" + message.getCode()))
+                            + "|" + message.getKeyword()))
                     .forEach(message -> errors.add(toViolation(message)));
         } catch (RuntimeException e) {
             errors.add(new DocumentTemplateViolation("/", "INVALID_SCHEMA",
@@ -54,13 +52,13 @@ public final class JsonSchemaTemplateDataValidator implements TemplateDataValida
         return errors;
     }
 
-    private DocumentTemplateViolation toViolation(ValidationMessage message) {
+    private DocumentTemplateViolation toViolation(com.networknt.schema.Error message) {
         String path = message.getInstanceLocation() == null ? "/" : message.getInstanceLocation().toString();
         if (path == null || path.isEmpty() || "$".equals(path)) {
             path = "/";
         }
-        String code = message.getCode() == null ? "SCHEMA_VIOLATION"
-                : message.getCode().replace('.', '_').toUpperCase(Locale.ROOT);
+        String code = message.getKeyword() == null ? "SCHEMA_VIOLATION"
+                : message.getKeyword().replace('.', '_').toUpperCase(Locale.ROOT);
         return new DocumentTemplateViolation(path, code, message.getMessage());
     }
 }

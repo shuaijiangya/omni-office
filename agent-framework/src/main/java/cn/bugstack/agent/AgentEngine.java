@@ -48,6 +48,9 @@ public final class AgentEngine<S> {
         private final LongSupplier clock;
         private final BooleanSupplier cancelled;
         private final long start, nanos;
+        public static Budget forTurn(BooleanSupplier cancelled, Duration timeout) {
+            return new Budget(System::nanoTime, cancelled, timeout);
+        }
         private Budget(LongSupplier clock, BooleanSupplier cancelled, Duration timeout) {
             this.clock = clock;
             this.cancelled = cancelled;

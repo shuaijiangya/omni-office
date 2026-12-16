@@ -32,18 +32,19 @@ final class WordReportAgent {
             .tool("对照用户要求",READ,WordReportAgent::coverage)
             .tool("检查文档",READ,WordReportAgent::check)
             .build();
-    private final ObjectNode state;
+    final ObjectNode state;
     private final StructuredAiClient client;
-    private final Checkpoint checkpoint;
-    private final String prompt;
-    private final boolean first,auditing,regenerating;
-    private WordDraft draft;
-    private WordIntent intent;
-    private String feedback="";
+    final Checkpoint checkpoint;
+    final String prompt;
+    final boolean first,auditing,regenerating;
+    WordDraft draft;
+    WordIntent intent;
+    String feedback="";
     private boolean checked;
     SrsEdits result;
     ObjectNode audit;
     com.fasterxml.jackson.databind.node.ArrayNode coverage;
+    private String originalAnswer;
 
     WordReportAgent(ObjectNode state,StructuredAiClient client,Checkpoint checkpoint){
         this.state=state;this.client=client;this.checkpoint=checkpoint;
@@ -87,7 +88,7 @@ final class WordReportAgent {
     static final class InvalidResponse extends IllegalArgumentException{
         InvalidResponse(String feedback){super("本步两次生成均未通过校验。"+feedback);}
     }
-    private StructuredAiClient bounded(AgentEngine.Budget budget){
+    StructuredAiClient bounded(AgentEngine.Budget budget){
         if(client==null)return null;
         return request->client.generateJson(request.within(budget.remaining()));
     }
@@ -105,14 +106,14 @@ final class WordReportAgent {
         }catch(IOException ignored){/* Return only a safe, actionable observation. */}
         throw new AgentEngine.Retryable("模型回复不完整，请返回合法 JSON 对象");
     }
-    private String inspect(AgentEngine.Budget budget){
+    String inspect(AgentEngine.Budget budget){
         String type=state.path("documentType").asText("srs");
         if(regenerating || first && (!type.equals("srs") || state.has("templateBlocks")))draft=new WordDraft(state);
         String resume=draft!=null && !draft.completed.isEmpty()?" · 已恢复 "+draft.completed.size()+" 章":"";
         return WordDraft.TYPES.get(type)+" · "+state.path("sources").size()+" 份材料 · "+
                 (first?"新建初稿":state.path("currentVersion").asText())+resume;
     }
-    private String route(AgentEngine.Budget budget)throws AgentEngine.Retryable{
+    String route(AgentEngine.Budget budget)throws AgentEngine.Retryable{
         intent=new WordIntent(state);
         String label=intent.resolve(intent.needsModel()?ask(budget,"intent",WordIntent.PROMPT,intent.context()):null);
         if(!intent.question.isEmpty()){
@@ -120,7 +121,7 @@ final class WordReportAgent {
         }
         return label;
     }
-    private String edit(AgentEngine.Budget budget)throws IOException{
+    String edit(AgentEngine.Budget budget)throws IOException{
         var context=intent.scoped==null?state.deepCopy():intent.scoped;
         if(intent.query)context.put("queryOnly",true);
         result=SrsEdits.generate(context,bounded(budget),intent.instruction);
@@ -141,11 +142,15 @@ final class WordReportAgent {
         var text=draft.plan(ask(budget,"outline",WordDraft.OUTLINE+draft.guidance(true),draft.context(true)));
         budget.remaining();checkpoint.save();return text;
     }
-    private String section(AgentEngine.Budget budget)throws Exception{
+    String section(AgentEngine.Budget budget)throws Exception{
         String policy=draft.bound==null?WordDraft.SECTION:TemplateChapters.PROMPT;
+        var ctx=draft.context(false);
+        boolean rows=state.at("/contentTemplate/strictTemplates").asBoolean() && TemplateChapters.dataOnly(ctx);
+        if(rows)policy=TemplateChapters.TABLE_DATA;
         if(regenerating)policy+=TemplateChapters.REGENERATE;
         if(state.at("/job/checkpoint/tableOnly").asBoolean())policy+=" 本轮只返回完整表格，不输出任何段落。";
-        var text=draft.accept(ask(budget,regenerating?"regenerate":"section",policy+draft.guidance(false),draft.context(false)),!feedback.isEmpty());
+        var reply=ask(budget,regenerating?"regenerate":"section",policy+draft.guidance(false),ctx);
+        var text=draft.accept(rows?TemplateChapters.withHeaders(ctx.get("columns"),reply):reply,!feedback.isEmpty());
         budget.remaining();checkpoint.save();return text;
     }
     private String ground(AgentEngine.Budget budget)throws Exception{
@@ -153,8 +158,18 @@ final class WordReportAgent {
         var text=draft.ground(ask(budget,"grounding",WordDraft.GROUNDING+basis,draft.groundingContext()));
         budget.remaining();checkpoint.save();return text;
     }
-    private String trace(AgentEngine.Budget budget)throws Exception{
-        var match=new SourceTrace.Matcher(state,draft.completed);
+    String trace(AgentEngine.Budget budget)throws Exception{
+        var chapters=JSON.createArrayNode();
+        if(draft!=null)chapters=draft.completed;
+        else{
+            var changed=chapters.addArray();
+            var original=new HashMap<String,JsonNode>();
+            for(var block:state.path("blocks"))original.put(block.path("id").asText(),block);
+            for(var block:result.blocks)
+                if(!block.has("level") && !block.equals(original.get(block.path("id").asText())))changed.add(block);
+            if(changed.isEmpty())return "仅删除内容，保留未改动的资料关联";
+        }
+        var match=new SourceTrace.Matcher(state,chapters);
         var links=JSON.createArrayNode();
         if(match.fits())links=match.accept(ask(budget,"sources",SourceTrace.PROMPT,match.input));
         state.with("job").with("checkpoint").set("materialLinks",links);
@@ -170,7 +185,7 @@ final class WordReportAgent {
                 :SrsEdits.generate(state,bounded(budget),prompt);
         return result.title;
     }
-    private String coverage(AgentEngine.Budget budget)throws AgentEngine.Retryable{
+    String coverage(AgentEngine.Budget budget)throws AgentEngine.Retryable{
         var review=new TemplateCoverage(prompt,result.blocks);
         if(state.has("evidence"))review.input.set("materials",state.get("evidence"));
         String reason=review.unavailableReason();
@@ -180,10 +195,12 @@ final class WordReportAgent {
         }else coverage=review.accept(ask(budget,"coverage",TemplateCoverage.PROMPT,review.input),!feedback.isEmpty());
         int gaps=0;
         for(var entry:coverage)if(entry.has("gap"))gaps++;
+        if(originalAnswer==null)originalAnswer=result.answer;
+        result.answer=originalAnswer;
         if(gaps>0)result.answer+=" 内容核对中有 "+gaps+" 项需要复核。";
         return (coverage.size()-gaps)+" 项已定位原文 · "+gaps+" 项需复核";
     }
-    private String check(AgentEngine.Budget budget){
+    String check(AgentEngine.Budget budget){
         if(intent!=null && intent.query && !result.changes.isEmpty())throw new SecurityException();
         int headings=0,tables=0;
         Set<String> ids=new HashSet<>();

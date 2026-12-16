@@ -12,6 +12,9 @@ public interface WordAgentRuntime {
 
     String name();
     void run(Workflow workflow) throws Exception;
+    default void act(OfficeAgent session) throws Exception {
+        throw new IllegalStateException("缺少 AgentScope 自主执行器");
+    }
 
     WordAgentRuntime LOCAL=new WordAgentRuntime() {
         public String name(){return "Omni Office";}
